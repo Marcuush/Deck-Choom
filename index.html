@@ -346,6 +346,7 @@ header .br,header .bu,header #botP .bleg,header .sons{display:none!important}
 header .bleg{display:flex!important;flex-direction:row;flex-wrap:wrap;gap:2px!important;margin-top:3px!important;flex:1 1 100%;min-width:0}header .bleg:empty{display:none!important}header .bleg i{display:block;flex:0 1 auto;min-width:12px;max-width:100%;font-size:9px!important;line-height:1.3;padding:1px 4px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header .bg{font-size:0!important;white-space:nowrap;margin:0}header .bg b{display:inline;font-size:10px}header .bg::after{content:" games";font-size:10px}
 header #botP{grid-column:auto!important}
+.bpprog{margin:10px 0 16px}.bphd{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}.bppct{font:700 22px/1 "Chakra Petch",sans-serif;color:#fceb07}.bptrack{position:relative;height:10px;background:#22222e;overflow:hidden}.bptrack i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#fa0c3c,#fceb07);transition:width .4s ease}.bptrack s{position:absolute;left:80%;top:0;bottom:0;width:2px;background:#ecebf3;opacity:.6}.bpeta{margin:6px 0 0}.edprog{margin:6px 0 10px}.edprog p{margin:4px 0 0}
 header .bver{font:inherit;color:#02eafc;margin-left:3px}.hbot h3 .bver{color:#fceb07;margin-left:4px}.bwv{font-size:10px;color:#a3a1b0}header .bwv{flex:1 1 100%;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bot .bver{color:#02eafc}.vlist{padding-left:18px;margin:6px 0}.vlist li{margin:3px 0}
 header .bt{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px}header .bn{display:contents}header .bn>span:first-child{flex:1 1 100%;font-size:12px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:600px){header .bico{display:none}header .bot{padding:5px 7px!important}header .bn>span:first-child{font-size:11px;letter-spacing:0}}
@@ -807,7 +808,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.14-21'; // bump on every change: date plus a number
+const APPV='2026.12.14-22'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -2393,6 +2394,12 @@ function styleScore(list,st){if(!st||st==='best'||!list.length)return 0;const n=
   const base=list.reduce((a,c)=>a+per(c),0)/n;
   if(st==='aggro')return cl(base*.7+cl((4.2-avg)/2)*.3);if(st==='midrange')return cl(base*.7+cl(1-Math.abs(avg-3.6)/1.5)*.3);if(st==='control')return cl(base*.8+cl((avg-2.8)/2)*.2);return cl(base)}
 const STW=.12;
+// progress bar for Best deck: one element updated in place, with the stage and a rough time left
+function edBar(n,lc){const c=n>50?'var(--red,#fa0c3c)':n>=40&&lc>=3?'#19d27a':'#02eafc',msg=lc<3?`Pick ${3-lc} more Legend${3-lc===1?'':'s'}`:n<40?`${40-n} more card${40-n===1?'':'s'} to reach 40`:n<=50?'Card count is good (40 to 50)':`${n-50} card${n-50===1?'':'s'} over the limit of 50`;
+  return `<div class="edprog"><div class="bptrack"><i style="width:${Math.min(100,n/50*100).toFixed(1)}%;background:${c}"></i><s></s></div><p class="small">${msg}</p></div>`}
+function bpBar(p,lab,t0){const box=$('#results');if(!box)return;let w=box.querySelector('.bpprog');if(!w){box.innerHTML=`<div class="bpprog"><div class="bphd"><b class="bppct">0%</b><span class="small bplab"></span></div><div class="bptrack"><i></i></div><p class="small muted bpeta"></p></div>`;w=box.querySelector('.bpprog')}
+  p=Math.max(0,Math.min(1,p||0));w.querySelector('.bppct').textContent=Math.floor(p*100)+'%';w.querySelector('.bptrack i').style.width=(p*100).toFixed(1)+'%';if(lab)w.querySelector('.bplab').textContent=lab;
+  const el=(Date.now()-t0)/1000,left=p>.005&&el>8?el*(1-p)/p:null;w.querySelector('.bpeta').textContent=left==null?'Working out how long this takes…':left<60?'Less than a minute left':`About ${Math.round(left/60)} min left`}
 async function optimize(style,onProg){
   const M=metaStats(),BP=bpRead(),bpOn=BP.cols.length||BP.legs.length||BP.focus.length;
   const mine=seedDecks(S.own,M,bpOn?BP:null);if(bpOn&&!mine.res.length&&mine.legs>=3)return {legs:mine.legs,bpFail:1};if(mine.legs<3||!mine.res.length)return {legs:mine.legs};
@@ -2401,19 +2408,19 @@ async function optimize(style,onProg){
   const bench=seedDecks(all,M).res.filter(x=>x.list.length>=40);
   const opps=gauntlet();
   const starts=style&&style!=='best'?mine.res.slice(0,16).map((x,i)=>({x,v:styleScore(x.list,style)*2-i/16})).sort((a,b)=>b.v-a.v).slice(0,8).map(o=>o.x):mine.res.slice(0,8),G=Math.max(240,opps.length*12),STEPS=200;
-  const out=[];let done=0;const total=starts.length*(STEPS+1);
+  const out=[];let done=0,fin=0;const total=starts.length*(STEPS+4),NS=starts.length;onProg(0,`Testing ${NS} starting deck${NS===1?'':'s'} against ${opps.length} test decks…`);
   // the starting decks improve independently, so they all run at once on the worker threads (same games and results as one by one, just faster)
   const one=async s=>{
-    let list=s.list.slice(),wr=await wrB({L:s.L,list},opps,G,11);const first=wr,added={},cut={};
+    let list=s.list.slice(),wr=await wrB({L:s.L,list},opps,G,11);const first=wr,added={},cut={};done+=2;onProg(done/total,'Swapping cards and keeping the swaps that win more…');
     if(list.length>=40)for(let step=0;step<STEPS;step++){
       const r=rng(step*31+7),rm=r()*list.length|0,cnt={};list.forEach(c=>cnt[c.k]=(cnt[c.k]||0)+1);
       let pool=s.pool.filter(p=>p.c!==list[rm]&&(cnt[p.c.k]||0)<p.q);if(BP.focus.length&&focusHit(list[rm],BP.focus)&&list.filter(c=>focusHit(c,BP.focus)).length<=BP.min)pool=pool.filter(p=>focusHit(p.c,BP.focus));
       if(pool.length){const add=pool[r()*pool.length|0].c,next=list.slice();next[rm]=add;
         const w=await wrB({L:s.L,list:next},opps,G,11);
         if(w+STW*styleScore(next,style)>wr+STW*styleScore(list,style)+.004){const old=list[rm];cut[old.n]=(cut[old.n]||0)+1;added[add.n]=(added[add.n]||0)+1;list=next;wr=w}}
-      if(++done%3===0)onProg(done/total);
+      if(++done%3===0)onProg(done/total,'Swapping cards and keeping the swaps that win more…');
     }
-    const rep=list.length>=40?await simReportA({L:s.L,list}):{wr:0,wt:0},final=rep.wr;
+    onProg(done/total,'Final check of the finished decks…');const rep=list.length>=40?await simReportA({L:s.L,list}):{wr:0,wt:0},final=rep.wr;done+=2;fin++;onProg(done/total,`Final check of the finished decks… ${fin} of ${NS} done`);
     return {...s,list,wr:final,wt:rep.wt,first,added,cut,sty:styleScore(list,style)}};
   out.push(...await Promise.all(starts.map(one)));
   out.sort((a,b)=>(b.wr+STW*(b.sty||0))-(a.wr+STW*(a.sty||0)));
@@ -2454,7 +2461,7 @@ async function renderBuild(style){
   $('#metaHint').innerHTML=S.meta.length?'':'<div class="note">Tip: posted decklists are optional. If you add some in Setup, the simulator also tests your decks against them.</div>';
   if(!Object.keys(S.cards).length){$('#results').innerHTML='<div class="empty">Load the card database in Setup first.</div>';return}
   if(busy)return;busy=true;$('#go').disabled=true;
-  const R=await optimize(style,p=>{$('#results').innerHTML=`<p class="muted">Running sims in cyberspace… ${Math.round(p*100)}%</p><div style="height:8px;background:var(--line);border-radius:4px"><div style="height:8px;width:${p*100}%;background:var(--red);border-radius:4px"></div></div>`});
+  const t0=Date.now();bpBar(0,'Getting your decks ready…',t0);const R=await optimize(style,(p,lab)=>bpBar(p,lab,t0));
   busy=false;$('#go').disabled=false;
   if(R.bpFail){$('#results').innerHTML=`<div class="empty"><h3>No deck fits those settings, choom</h3><p>None of your Legend trios match the colours and Legends you picked. Loosen the optional settings and try again.</p></div>`;return}
   if(!R.top){$('#results').innerHTML=`<div class="empty"><h3>You need at least 3 Legends with different names</h3><p>You have ${R.legs} so far. Add your Legends in My cards.</p></div>`;return}
@@ -2605,7 +2612,7 @@ function renderEditorDeck(){
   const r=checkDeck(ED),n=edCount(),cnt=Array(7).fill(0);for(const k in ED.list)cnt[bucket(S.cards[k])]+=ED.list[k];const mx=Math.max(1,...cnt);
   const rows=Object.keys(ED.list).map(k=>S.cards[k]).sort((a,b)=>(a.cost??0)-(b.cost??0)||a.n.localeCompare(b.n));
   $('#edTitle').textContent=ED.id?'Editing a saved deck':'New deck';
-  $('#edDeck').innerHTML=`<div class="head"><b class="num" style="font-size:28px">${n}</b><span class="muted small">cards + ${ED.L.length}/3 Legends</span></div>
+  $('#edDeck').innerHTML=`<div class="head"><b class="num" style="font-size:28px">${n}</b><span class="muted small">cards + ${ED.L.length}/3 Legends</span></div>${edBar(n,ED.L.length)}
     <div class="legends">${ED.L.map(k=>S.cards[k]).map(l=>`<button class="leg" style="background:${COL[l.col[0]]||'#444'};border:0" data-ek="${esc(l.k)}" data-d="-1" aria-label="Remove ${esc(l.n)}">★ ${esc(l.n)} · ${esc(l.col.join('/'))} ✕</button>`).join('')||'<span class="muted small">Add 3 Legends with different names first. They set your RAM per color.</span>'}</div>
     <p class="small">RAM: ${Object.entries(r.ram).map(([c,v])=>esc(c)+' '+v).join(', ')||'none yet'}</p>
     <ul class="why">${conflictHtml(conflicts(ED.L,ED.list,ED.id,ED.side))}${r.issues.length?r.issues.map(x=>`<li class="err">${esc(x)}</li>`).join(''):'<li class="ok">Legal deck.</li>'}${r.missing.length?`<li>Missing from your collection: ${esc(r.missing.slice(0,8).join(', '))}${r.missing.length>8?'…':''}</li>`:''}</ul>
