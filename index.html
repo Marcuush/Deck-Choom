@@ -987,15 +987,15 @@ function genArt(c){if(ART[c.k])return ART[c.k];let h=2166136261;for(const ch of 
 S.photos=S.photos||{};
 const photoUrl=c=>{const p=S.photos[c.k];return p?(typeof p==='string'?p:p.url):''};
 // phone app only: show the official card picture, loaded from the publisher's own card database, when the player has no photo of their own
-const OFFON=!!window.FBCONF;let OFFART={};try{OFFART=JSON.parse(localStorage.getItem('dcOffArt')||'{}').m||{}}catch(e){}
+const OFFON=!!window.FBCONF;let OFFART={};try{OFFART=JSON.parse(localStorage.getItem('dcOffArt2')||'{}').m||{}}catch(e){}
 const offArt=c=>OFFON&&c?(OFFART[c.k]||''):'';const shownArt=c=>photoUrl(c)||offArt(c);
-async function offArtLoad(){if(!OFFON)return;let old=0;try{old=JSON.parse(localStorage.getItem('dcOffArt')||'{}').t||0}catch(e){}if(Date.now()-old<3*864e5&&Object.keys(OFFART).length)return;
+async function offArtLoad(){if(!OFFON)return;let old=0;try{old=JSON.parse(localStorage.getItem('dcOffArt2')||'{}').t||0}catch(e){}if(Date.now()-old<6*36e5&&Object.keys(OFFART).length)return;
   const m={};for(const src of ['offart.json','https://raw.githubusercontent.com/Marcuush/Deck-Choom/main/offart.json']){try{const r=await fetch(src,{cache:'no-cache'});if(!r.ok)continue;const j=await r.json();for(const n in j){const c=findCard(n);if(c&&!m[c.k])m[c.k]=j[n]}}catch(e){}if(Object.keys(m).length)break}
   if(!Object.keys(m).length)for(let off=0;off<2000;off+=100){let j;try{const r=await fetch('https://api.netdeck.gg/api/cards/cyberpunk?limit=100&offset='+off);if(!r.ok)break;j=await r.json()}catch(e){break}
     const arr=Array.isArray(j)?j:(j.data||j.results||j.cards||j.items||[]);if(!arr.length)break;
     for(const o of arr){const u=o.source_image_url||o.image_url||o.thumbnail_url;const n=o.display_name||(o.subname?o.name+': '+o.subname:o.name);if(!u||!n)continue;const c=findCard(n);if(c&&!m[c.k])m[c.k]=u}
     if(arr.length<100)break}
-  if(Object.keys(m).length){OFFART=m;try{localStorage.setItem('dcOffArt',JSON.stringify({t:Date.now(),m}))}catch(e){}try{renderList();renderOwned()}catch(e){}}}
+  if(Object.keys(m).length){OFFART=m;try{localStorage.setItem('dcOffArt2',JSON.stringify({t:Date.now(),m}))}catch(e){}try{renderList();renderOwned()}catch(e){}}}
 document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&/cloudfront|netdeck/.test(t.src||''))t.remove()},true);
 setTimeout(offArtLoad,1200);
 function tile(c,action,extra){const ph=shownArt(c);
