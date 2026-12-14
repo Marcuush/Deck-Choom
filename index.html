@@ -378,6 +378,13 @@ body.is-play main{max-width:1560px}
     <h2>My collection</h2>
     <div class="stats pst"><div><b id="sOwned">0</b><span>cards you own</span></div><div><b id="sKinds">0</b><span>different cards</span></div></div>
     <p class="muted" id="ownSum"></p>
+    <details class="hcard" id="colIO" style="margin:10px 0"><summary><b>Export or import your whole collection</b></summary>
+      <p class="small muted">Export makes a file of every card you own, with set and number for each printing. Spreadsheet (CSV) opens in Excel or Google Sheets. Text list is one card per line, like "3 Corpo Security [Alpha #12]". Import reads either one, plus most collection exports from other sites if they have a name and a quantity column.</p>
+      <div class="bar"><button class="ghost" id="colCsv">Export spreadsheet (CSV)</button><button class="ghost" id="colTxt">Export text list</button><button class="ghost" id="colCopy">Copy text list</button></div>
+      <div class="bar"><label class="btnlike ghost" for="colFile" style="cursor:pointer">Import a file</label><input type="file" id="colFile" accept=".csv,.txt,text/csv,text/plain" hidden><select id="colMode" aria-label="How to import"><option value="add">Add to my collection</option><option value="replace">Replace my collection</option></select></div>
+      <textarea id="colIn" placeholder="Or paste a collection here: a CSV, or lines like &quot;3 Card Name&quot;" style="min-height:90px"></textarea>
+      <div class="bar"><button class="ghost" id="colGo">Import pasted text</button><span id="colMsg" class="small"></span></div>
+      <div id="colOut"></div></details>
     <div class="bar"><button id="qpGo">Quick photo mode</button><span class="small muted">Goes through your cards that don't have a photo yet: snap one, it saves and moves to the next.</span></div>
     <div class="bar">
       <input type="search" id="oq" placeholder="Search your cards" aria-label="Search your cards">
@@ -3214,6 +3221,33 @@ document.addEventListener('click',async e=>{const b=e.target.closest('#deckList 
   if(b.dataset.sh==='img'){const cv=deckCanvas(d),fn=(d.name.replace(/[^\w\- ]+/g,'').trim()||'deck')+'.png';const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const dl=await dlns();
     const show=()=>{art.querySelector('.shimg').innerHTML=`<img src="${cv.toDataURL('image/png')}" alt="Image of the deck list" style="max-width:100%;border:1px solid var(--line);margin-top:6px"><p class="small muted">Long-press or right-click the image to save it.</p>`};
     if(!dl||!blob){show();return}try{await dl.save({filename:fn,data:blob});msg.textContent='Saved.'}catch(err){if(err&&err.code==='declined')msg.textContent='Not saved.';else show()}}});
+
+/* ---------- export / import the whole collection ---------- */
+function colRows(){return Object.entries(S.ownP).filter(([k,q])=>q>0).map(([k,q])=>{const [c,st,n]=k.split('|'),x=S.cards[c];return {q,c,st:st||'',n:n||'',x}}).sort((a,b)=>((a.x&&a.x.n)||a.c).localeCompare((b.x&&b.x.n)||b.c))}
+const csvQ=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function colCsv(){return ['Quantity,Name,Set,Number,Type,Color,Cost,Rarity',...colRows().map(r=>[r.q,r.x?r.x.n:r.c,r.st,r.n,r.x?r.x.type:'',r.x?(r.x.col||[]).join('/'):'',r.x?.cost??'',r.x?.rar||''].map(csvQ).join(','))].join('\n')}
+function colTxt(){return colRows().map(r=>r.q+' '+(r.x?r.x.n:r.c)+(r.st?' ['+r.st+' #'+r.n+']':'')).join('\n')}
+async function saveTextFile(fn,text,mime){const blob=new Blob([text],{type:mime});try{const dl=await dlns();if(dl){await dl.save({filename:fn,data:blob});return 'Saved '+fn+'.'}}catch(e){if(e&&e.code==='declined')return 'Not saved.'}
+  try{if(!window.claude||!window.claude.__host){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return 'Downloaded '+fn+'.'}}catch(e){}
+  $('#colOut').innerHTML=`<p class="small">Saving files is blocked here. Copy the text below and save it yourself:</p><textarea readonly style="min-height:140px">${esc(text)}</textarea>`;return ''}
+function csvParse(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}else if(ch==='"')q=true;else if(ch===','||ch===';'||ch==='\t'){r.push(f);f=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=ch}if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()))}
+function colParse(t){const out=[];const first=(t.split(/\r?\n/).find(l=>l.trim())||'');
+  if(/[,;\t]/.test(first)&&/name/i.test(first)){const R=csvParse(t),h=R[0].map(x=>x.trim().toLowerCase());const ix=re=>h.findIndex(x=>re.test(x));const iN=ix(/^(card ?)?name$|^name/),iQ=ix(/^(quantity|qty|count|amount|copies|owned)/),iS=ix(/^set( ?code)?$/),iNo=ix(/^(number|no\.?|#|collector ?number|card ?number)$/);
+    for(const r of R.slice(1)){const n=(r[iN]||'').trim();if(!n)continue;out.push({n,q:Math.max(0,parseInt(r[iQ]??'1',10)||(iQ<0?1:0)),st:iS>=0?(r[iS]||'').trim():'',no:iNo>=0?(r[iNo]||'').trim():''})}return out}
+  for(const l0 of t.split(/\r?\n/)){const l=l0.trim();if(!l||/^(#|\/\/)/.test(l))continue;const m=l.match(/^(\d+)\s*[xX×]?\s+(.+)$/)||l.match(/^(.+?)\s+[xX×]\s*(\d+)$/);let q=1,n=l;if(m){if(/^\d+$/.test(m[1])){q=+m[1];n=m[2]}else{n=m[1];q=+m[2]}}
+    const b=n.match(/^(.*?)\s*\[(.+) #(.+)\]$/);out.push(b?{n:b[1],q,st:b[2],no:b[3]}:{n,q,st:'',no:''})}return out}
+function colImport(t,mode){const L=colParse(t);if(!L.length)return 'Nothing to import: no cards found.';const add={};let ok=0,miss=[];
+  for(const r of L){const c=findCard(r.n);if(!c){miss.push(r.n);continue}const k=c.k+'|'+(r.st?r.st+'|'+r.no:'');add[k]=(add[k]||0)+r.q;ok+=r.q}
+  if(!ok)return 'No card names were recognized.'+(miss.length?' For example: '+miss.slice(0,3).join(', '):'');
+  if(mode==='replace')S.ownP={};for(const k in add)S.ownP[k]=(mode==='replace'?0:(S.ownP[k]||0))+add[k];syncOwn();save();renderAll();
+  return `${mode==='replace'?'Replaced your collection with':'Added'} ${ok} cards.`+(miss.length?` ${miss.length} name${miss.length>1?'s':''} not recognized: ${miss.slice(0,5).map(esc).join(', ')}${miss.length>5?'…':''}`:'')}
+(function(){const st=()=>new Date().toISOString().slice(0,10),m=t=>{$('#colMsg').innerHTML=t};
+  $('#colCsv').onclick=async()=>m(await saveTextFile('deck-choom-collection-'+st()+'.csv',colCsv(),'text/csv'));
+  $('#colTxt').onclick=async()=>m(await saveTextFile('deck-choom-collection-'+st()+'.txt',colTxt(),'text/plain'));
+  $('#colCopy').onclick=()=>{const t=colTxt();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>m('Copied '+ownedCount()+' cards.'),()=>{$('#colIn').value=t;m('Copy is blocked here, so the list is in the box below.')})};
+  let armed=0;const go=t=>{const mode=$('#colMode').value;if(mode==='replace'&&!armed){armed=1;m('<b>Replace</b> wipes your current collection first. Press again to confirm.');setTimeout(()=>armed=0,6000);return false}armed=0;m(colImport(t,mode));return true};
+  $('#colGo').onclick=()=>{if(go($('#colIn').value))$('#colIn').value=''};
+  $('#colFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();$('#colIn').value=t;m(`Loaded ${esc(f.name)}. Check the mode, then press Import pasted text.`);e.target.value=''}})();
 /* ---------- sound and vibration (made in the browser, no files) ---------- */
 const SND={ctx:null,last:{},on:()=>localStorage.getItem('dcSound')!=='0',
   init(){if(!this.on())return;try{if(!this.ctx)this.ctx=new (window.AudioContext||window.webkitAudioContext)();if(this.ctx.state==='suspended')this.ctx.resume()}catch(e){}},
