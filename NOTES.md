@@ -23,7 +23,7 @@ Read this first at the start of every chat, and update it at the end.
 - No official art in the Claude version.
 - Write to Marco in plain, short sentences.
 - At most 3 feature changes per batch, and every third batch is fixes only.
-- The rule cases in `tests/rules.json` were written from the in-app rules page. Marco confirms each one once (field `confirmed`). Ask him again only when a new set adds rules.
+- The 12 rule cases in `tests/rules.json` were confirmed by Marco against the rulebook on 2026-12-14 (field `confirmed`). Ask him again only when a new set adds or changes rules.
 
 ## Design decisions
 - Bots: DAEMON (the player AI) plays in four styles: Balanced, Aggro (RAZOR), Control (BASTION), Programs (GLITCH). The style decks are frozen (kept, not trained). A picked style always wins over DAEMON's matchup and race/defend tuning. CHROMESMITH builds a deck from every card; GONK builds from Marco's collection.
@@ -34,4 +34,5 @@ Read this first at the start of every chat, and update it at the end.
 - Main path: Home, Cards, Build, Play. Everything else sits under More.
 
 ## Log
+- 2026-12-14: Marco confirmed all 12 rule cases.
 - 2026-12-14: GitHub made the master copy. Sons folded into DAEMON styles. Sync file. Shared DAEMON pool. Version footer, More menu, automatic checks, NOTES.md. CHROMESMITH and GONK now start from a quick seed, so their first deck shows within minutes on a phone.

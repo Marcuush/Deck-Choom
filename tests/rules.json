@@ -1,14 +1,14 @@
 [
- {"id":"R1-twelve-gigs","rule":"There are always exactly 12 Gigs in the game: each player's six dice, either in a Fixer area or in a Gig area.","check":"gigs","confirmed":false},
- {"id":"R2-die-values","rule":"A Gig's number is always between 1 and the die's size (a d6 shows 1 to 6).","check":"dice","confirmed":false},
- {"id":"R3-one-gig-per-turn","rule":"In the Start phase you take exactly one die from your Fixer area, never two.","check":"fix2","confirmed":false},
- {"id":"R4-d20-last","rule":"The d20 must be the last die taken from your Fixer area.","check":"d20","confirmed":false},
- {"id":"R5-no-overspend","rule":"You can't pay more Eddies than you have ready.","check":"money","confirmed":false},
- {"id":"R6-one-call","rule":"You can Call a Legend at most once per turn (paying 1 Eddie).","check":"calls","confirmed":false},
- {"id":"R7-one-sell","rule":"You can Sell at most one card per turn for 1 Eddie, except through card effects.","check":"sell","confirmed":false},
- {"id":"R8-attack-rules","rule":"A Unit with Lag can't attack unless it has Adrenaline, and only a spent rival Unit can be attacked (ready Units can't).","check":"phase","confirmed":false},
- {"id":"R9-steal-table","rule":"An attack on the Gig area steals by power: 0 steals nothing, 1 to 9 steals 1 Gig, 10 to 19 steals 2, 20 to 29 steals 3.","check":"steal","confirmed":false},
- {"id":"R10-deck-building","rule":"A deck has exactly 3 Legends with different names and 40 to 50 other cards, with at most 3 copies of each.","check":"deck","confirmed":false},
- {"id":"R11-no-lost-cards","rule":"Cards never appear or vanish: every card is always in exactly one place (deck, hand, Field, Eddies, Trash, Legends).","check":"cards","confirmed":false},
- {"id":"R12-solo","rule":"A Legend that Went Solo and left the Field is removed from the game, and a player never loses more than their 3 Legends.","check":"solo","confirmed":false}
+ {"id":"R1-twelve-gigs","rule":"There are always exactly 12 Gigs in the game: each player's six dice, either in a Fixer area or in a Gig area.","check":"gigs","confirmed":"2026-12-14"},
+ {"id":"R2-die-values","rule":"A Gig's number is always between 1 and the die's size (a d6 shows 1 to 6).","check":"dice","confirmed":"2026-12-14"},
+ {"id":"R3-one-gig-per-turn","rule":"In the Start phase you take exactly one die from your Fixer area, never two.","check":"fix2","confirmed":"2026-12-14"},
+ {"id":"R4-d20-last","rule":"The d20 must be the last die taken from your Fixer area.","check":"d20","confirmed":"2026-12-14"},
+ {"id":"R5-no-overspend","rule":"You can't pay more Eddies than you have ready.","check":"money","confirmed":"2026-12-14"},
+ {"id":"R6-one-call","rule":"You can Call a Legend at most once per turn (paying 1 Eddie).","check":"calls","confirmed":"2026-12-14"},
+ {"id":"R7-one-sell","rule":"You can Sell at most one card per turn for 1 Eddie, except through card effects.","check":"sell","confirmed":"2026-12-14"},
+ {"id":"R8-attack-rules","rule":"A Unit with Lag can't attack unless it has Adrenaline, and only a spent rival Unit can be attacked (ready Units can't).","check":"phase","confirmed":"2026-12-14"},
+ {"id":"R9-steal-table","rule":"An attack on the Gig area steals by power: 0 steals nothing, 1 to 9 steals 1 Gig, 10 to 19 steals 2, 20 to 29 steals 3.","check":"steal","confirmed":"2026-12-14"},
+ {"id":"R10-deck-building","rule":"A deck has exactly 3 Legends with different names and 40 to 50 other cards, with at most 3 copies of each.","check":"deck","confirmed":"2026-12-14"},
+ {"id":"R11-no-lost-cards","rule":"Cards never appear or vanish: every card is always in exactly one place (deck, hand, Field, Eddies, Trash, Legends).","check":"cards","confirmed":"2026-12-14"},
+ {"id":"R12-solo","rule":"A Legend that Went Solo and left the Field is removed from the game, and a player never loses more than their 3 Legends.","check":"solo","confirmed":"2026-12-14"}
 ]
