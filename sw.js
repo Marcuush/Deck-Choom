@@ -1,4 +1,4 @@
-const C="dc-d7a2f4edc2",F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","logo.webp","logo-home.webp","fbshim.js","firebase-config.js"];
+const C="dc-5f55233cfa",F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","logo.webp","logo-home.webp","fbshim.js","firebase-config.js"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 // network first for the page (so updates arrive), cache as the offline fallback
