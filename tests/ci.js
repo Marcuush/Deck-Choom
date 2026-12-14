@@ -1,0 +1,61 @@
+// Deck Choom automatic check: run with `node tests/ci.js` (needs Playwright with Chromium).
+// 1) smoke test: the app loads, a bot game plays out, a deck is built and checked, with no errors
+// 2) rule cases: plain-English rules confirmed by Marco, each checked against the game engine
+const fs = require('fs'), path = require('path'), os = require('os');
+const { chromium } = require('playwright');
+const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'index.html'), 'utf8');
+const i = src.lastIndexOf('renderAll();\n}');
+if (i < 0) { console.log('FAIL: could not find the app start-up code'); process.exit(1) }
+const test = src.slice(0, i) + 'renderAll();\nwindow.__T={S,g:(n)=>eval(n)};\n}' + src.slice(i + 'renderAll();\n}'.length);
+const file = path.join(os.tmpdir(), 'deck-choom-test.html'); fs.writeFileSync(file, test);
+const RULES = require('./rules.json');
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage(); const errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await p.addInitScript(() => { localStorage.setItem('dcAuto', '0') });
+  await p.goto('file://' + file); await p.waitForTimeout(3000);
+  const R = await p.evaluate(() => {
+    const g = window.__T.g, out = {};
+    const T = g('tournOpps()'), WD = g('WD'), W = { ...WD, look: 0 };
+    // instrument turns: card counts, one die per turn, d20 last
+    const D = { turns: 0, money: 0, calls: 0, sell: 0, gigs: 0, dice: 0, solo: 0, phase: 0, cards: 0, fix2: 0, d20: 0, win7: 0, games: 0 };
+    const cnt = q => q.lib.length + q.hand.length + q.trash.length + q.ed + q.field.reduce((a, u) => a + (u.leg ? 0 : 1) + (u.gl || []).length, 0) + q.L.reduce((a, l) => a + 1 + (l.gl || []).length, 0) + (q.fxa || []).length;
+    window.__t0 = g('turn'); window.__cnt = cnt; window.__D = D;
+    g('turn=function(p,o,r,f){const t0=window.__t0,D=window.__D;if(p.sim)return t0(p,o,r,f);if(p.__c==null){p.__c=window.__cnt(p);o.__c=o.__c??window.__cnt(o)}const fx=p.fixer.slice();const res=t0(p,o,r,f);for(const q of [p,o]){const c=window.__cnt(q);if(c!==q.__c){D.cards++;q.__c=c}}if(fx.length-p.fixer.length>1)D.fix2++;if(fx.includes(20)&&fx.length>1&&!p.fixer.includes(20))D.d20++;return res}');
+    g('DBG=window.__D');
+    for (let k = 0; k < 120; k++) { const r = g('game')(T[k % T.length], T[(k * 7 + 3) % T.length], 900 + k, k % 2 == 0, W, W); D.games++ }
+    g('DBG=null');
+    out.D = D;
+    // steal table
+    const ns = g('nsOf'); out.steal = [0, 1, 9, 10, 19, 20, 29].map(v => ns(null, null, v));
+    // deck building
+    const cd = g("checkDeck"), S = window.__T.S, td = T[0].d || T[0];
+    const toMap = d => { const m = {}; d.list.forEach(c => m[c.k] = (m[c.k] || 0) + 1); return { L: d.L.map(c => c.k), list: m } };
+    const ok = toMap(td); out.deckOk = cd(ok).issues;
+    const big = JSON.parse(JSON.stringify(ok)); const k0 = Object.keys(big.list)[0]; big.list[k0] = 4; out.deck4 = cd(big).issues.some(x => /More than 3 copies/.test(x));
+    const small = JSON.parse(JSON.stringify(ok)); let n = 0; for (const k of Object.keys(small.list)) { if (n > 12) break; n += small.list[k]; delete small.list[k] } out.deck39 = cd(small).issues.some(x => /40 to 50/.test(x));
+    const leg2 = JSON.parse(JSON.stringify(ok)); leg2.L = leg2.L.slice(0, 2); out.deckL = cd(leg2).issues.some(x => /3 Legends/.test(x));
+    // smoke: start a game against DAEMON and render the main pages
+    try { location.hash = '#practice'; g('pxStart')(0, -1, 'normal', 1, 0, 'daemon'); out.play = !!g('PX') } catch (e) { out.play = 'error: ' + e.message }
+    try { for (const v of ['home', 'owned', 'build', 'decks', 'lab', 'rules']) { location.hash = '#' + v } out.pages = true } catch (e) { out.pages = 'error: ' + e.message }
+    return out
+  });
+  await p.waitForTimeout(1500); await b.close();
+  const D = R.D, res = [];
+  const chk = (id, pass, extra) => res.push({ id, pass: !!pass, extra });
+  chk('smoke-load', true); chk('smoke-play', R.play === true, R.play); chk('smoke-pages', R.pages === true, R.pages);
+  chk('smoke-games', D.games === 120 && D.turns > 1000, D.turns + ' turns');
+  for (const r of RULES) {
+    const v = r.check;
+    let pass;
+    if (v === 'steal') pass = JSON.stringify(R.steal) === '[0,1,1,2,2,3,3]';
+    else if (v === 'deck') pass = R.deckOk.length === 0 && R.deck4 && R.deck39 && R.deckL;
+    else pass = D[v] === 0;
+    chk(r.id, pass, v in D ? D[v] + ' problems in ' + D.turns + ' turns' : '');
+  }
+  if (errs.length) chk('no-page-errors', false, errs.slice(0, 3).join(' | ')); else chk('no-page-errors', true);
+  for (const r of res) console.log((r.pass ? 'PASS ' : 'FAIL ') + r.id + (r.extra && !r.pass ? '  (' + r.extra + ')' : ''));
+  const bad = res.filter(r => !r.pass).length;
+  console.log(bad ? `\n${bad} check(s) failed.` : `\nAll ${res.length} checks passed.`);
+  process.exit(bad ? 1 : 0)
+})().catch(e => { console.log('FAIL: ' + e.message); process.exit(1) });

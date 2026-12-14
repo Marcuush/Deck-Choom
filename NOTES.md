@@ -1,0 +1,37 @@
+# Deck Choom: notes for every new chat
+
+Read this first at the start of every chat, and update it at the end.
+
+## Where things live
+- `src/index.html` is the whole app and the single master copy.
+- The phone app (GitHub Pages, https://marcuush.github.io/Deck-Choom/) is built from it with `python3 tools/build.py src/index.html .`.
+- The Claude version (artifact "Deck Choom", slug 88ab3adb-c09e-476c-9ff3-96a97ca4b5c9) is published from `src/index.html` unchanged. It is public: publish with shared_live "public" and artifact_title "Deck Choom". Treat it as a preview of the repo, never as the place to edit.
+- `offart.json` holds links to official card pictures and is refreshed every 2 hours by the "Card picture links" workflow. Only the phone app uses it. The Claude version never shows official art.
+- `firestore.rules` must be pasted by Marco into Firebase › Firestore › Rules when it changes.
+
+## Every change
+1. Start from the latest repo (`git pull`).
+2. Bump `APPV` in `src/index.html` (date plus a number). It shows in the footer of every page.
+3. Run `node tests/ci.js` and fix anything that fails. The same check runs on GitHub on every push ("Checks" workflow).
+4. Rebuild the phone app, commit, push, then republish the Claude version.
+5. Add a line to the log below.
+
+## Standing rules from Marco
+- Bots never cheat: no seeing the rival's hand, deck order or face-down Legends.
+- Cards do only what they print. If a card disagrees with the rules, the card wins.
+- On Marco's own turn, he chooses everything, including targets.
+- No official art in the Claude version.
+- Write to Marco in plain, short sentences.
+- At most 3 feature changes per batch, and every third batch is fixes only.
+- The rule cases in `tests/rules.json` were written from the in-app rules page. Marco confirms each one once (field `confirmed`). Ask him again only when a new set adds rules.
+
+## Design decisions
+- Bots: DAEMON (the player AI) plays in four styles: Balanced, Aggro (RAZOR), Control (BASTION), Programs (GLITCH). The style decks are frozen (kept, not trained). A picked style always wins over DAEMON's matchup and race/defend tuning. CHROMESMITH builds a deck from every card; GONK builds from Marco's collection.
+- Bot stats are bot vs bot simulations. Marco's own games vs each bot are logged from Play.
+- All bots share the device's cores through one slot limiter, so phones stay responsive.
+- Shared DAEMON (phone app, signed in): each app uploads its DAEMON brain to `pool/<uid>` and every 30 minutes tests one from another player, adopting it only if it wins clearly in local games. Every uploaded brain is sanitised first.
+- Sync between the Claude version and the phone app is a file (Setup › 6): each bot keeps the more-trained copy, and collections and history are merged.
+- Main path: Home, Cards, Build, Play. Everything else sits under More.
+
+## Log
+- 2026-12-14: GitHub made the master copy. Sons folded into DAEMON styles. Sync file. Shared DAEMON pool. Version footer, More menu, automatic checks, NOTES.md. CHROMESMITH and GONK now start from a quick seed, so their first deck shows within minutes on a phone.
