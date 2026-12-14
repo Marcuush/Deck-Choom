@@ -6,7 +6,7 @@ Read this first at the start of every chat, and update it at the end.
 - `src/index.html` is the whole app and the single master copy.
 - The phone app (GitHub Pages, https://marcuush.github.io/Deck-Choom/) is built from it with `python3 tools/build.py src/index.html .`.
 - The Claude version (artifact "Deck Choom", slug 88ab3adb-c09e-476c-9ff3-96a97ca4b5c9) is published from `src/index.html` unchanged. It is public: publish with shared_live "public" and artifact_title "Deck Choom". Treat it as a preview of the repo, never as the place to edit.
-- `offart.json` holds links to official card pictures and is refreshed every 2 hours by the "Card picture links" workflow. Only the phone app uses it. The Claude version never shows official art.
+- `offart.json` holds links to official card pictures and is refreshed every 2 hours by the "Card picture links" workflow. Only the phone app uses it. The Claude version never shows official card fronts.
 - `firestore.rules` is NOT deployed automatically. After every change to it, remind Marco to paste the whole file into Firebase › Firestore Database › Rules and tap Publish, and check he did.
 
 ## Every change
@@ -20,7 +20,7 @@ Read this first at the start of every chat, and update it at the end.
 - Bots never cheat: no seeing the rival's hand, deck order or face-down Legends.
 - Cards do only what they print. If a card disagrees with the rules, the card wins.
 - On Marco's own turn, he chooses everything, including targets.
-- No official art in the Claude version.
+- No official card fronts in the Claude version. Exception, by Marco's choice on 2026-12-14: the official card back is built in (embedded in index.html as CBK_IMG, with the pre-inverted Legend version CBK_IMGL) for everyone, in both versions.
 - Write to Marco in plain, short sentences.
 - At most 3 feature changes per batch, and every third batch is fixes only.
 - The 12 rule cases in `tests/rules.json` were confirmed by Marco against the rulebook on 2026-12-14 (field `confirmed`). Ask him again only when a new set adds or changes rules.
@@ -43,3 +43,4 @@ Read this first at the start of every chat, and update it at the end.
 - 2026-12-14: Marco confirmed all 12 rule cases.
 - 2026-12-14: GitHub made the master copy. Sons folded into DAEMON styles. Sync file. Shared DAEMON pool. Version footer, More menu, automatic checks, NOTES.md. CHROMESMITH and GONK now start from a quick seed, so their first deck shows within minutes on a phone.
 - 2026.12.14-8: Face-down Legends show the card back with the colours inverted (black and yellow). With a back photo, the app inverts it on a canvas (bright to black, dark to yellow, not a CSS invert, which would turn yellow blue). Without one, a yellow version of the built-in back is used. The official back is not bundled (no official art in the repo or the Claude version); Marco uploads his own photo in Setup section 4.
+- 2026.12.14-9: Marco asked for the official card back for everyone. It is now the default back in both versions (embedded as two small JPEGs, normal and inverted for Legends). A user's own back photo still overrides it, and "Use the official back" goes back to it. The original Deck Choom SVG back is kept in the code but unused.
