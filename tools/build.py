@@ -17,8 +17,14 @@ self.addEventListener("fetch",e=>{const r=e.request;if(r.method!=="GET"||new URL
   e.respondWith(fetch(r).then(x=>{const y=x.clone();caches.open(C).then(c=>c.put(r,y));return x}).catch(()=>caches.match(r).then(m=>m||caches.match("index.html"))))});
 '''%v)
 here=os.path.dirname(os.path.abspath(__file__))
-for f in ['icon-192.png','icon-512.png','fbshim.js','firestore.rules']:shutil.copy(os.path.join(here,f),out)
+for f in ['icon-192.png','icon-512.png','fbshim.js','firestore.rules']:
+  sp=os.path.join(here,f)
+  if not os.path.exists(sp):sp=os.path.join(os.path.dirname(here),f)
+  if os.path.abspath(sp)!=os.path.abspath(os.path.join(out,f)):shutil.copy(sp,out)
 if not os.path.exists(os.path.join(out,'firebase-config.js')):open(os.path.join(out,'firebase-config.js'),'w').write('// paste the Firebase web config here to turn on sign-in\nwindow.FBCONF=null;\n')
-for f in ['logo.webp','logo-home.webp']:shutil.copy(os.path.join(os.path.dirname(src),f),out)
+for f in ['logo.webp','logo-home.webp']:
+  sp=os.path.join(os.path.dirname(src),f)
+  if not os.path.exists(sp):sp=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(src))),f)
+  if os.path.abspath(sp)!=os.path.abspath(os.path.join(out,f)):shutil.copy(sp,out)
 open(os.path.join(out,'.nojekyll'),'w').write('')
 print('built',out,v)
