@@ -744,7 +744,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'bastion',n:'BASTION',d:'Cautious. Keeps Blockers home, holds answers, wins the long game.',W:{blkHold:1,risk:2,vBlk:2.5,defT:3,fightT:2},pref:d=>archOfDeck(d)==='ctl'||d.list.filter(c=>fx(c).blk).length>=6},
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}}];BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.14-2'; // bump on every change: date plus a number
+const APPV='2026.12.14-3'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -1889,7 +1889,9 @@ async function evRefresh(cur,seed){const C2=Array.from({length:Math.max(8,NW*4)}
 function saveAI(){saveLocal();if(db&&uid)db.collection('data/users/'+uid).doc('ai').set({json:JSON.stringify(S.ai),bak:JSON.stringify(S.aiBak||null)}).catch(()=>{})}
 
 /* ---------- shared DAEMON (phone app, signed in): every player's DAEMON shares its brain; each one is checked and tested here before it is used ---------- */
-const POOLON=()=>!!(window.FBCONF&&db&&uid);
+// switched off on 2026-12-14 (council review: risk without measured users). Code kept; to turn it back on, set POOL_ENABLED=true AND open the pool rule in firestore.rules first.
+const POOL_ENABLED=false;
+const POOLON=()=>POOL_ENABLED&&!!(window.FBCONF&&db&&uid);
 function poolClean(W){if(!W||typeof W!=='object')return null;const out={};const one=(src,dst)=>{for(const k in src){if(k==='C'||k==='M'||k==='EV')continue;const v=src[k];if(!(k in W0)&&!(k in WSP))continue;if(typeof v!=='number'||!isFinite(v))continue;
       if(WCONT.includes(k))dst[k]=Math.min(10,Math.max(0,v));else if(WSP[k]){if(WSP[k].includes(v))dst[k]=v}else if(typeof W0[k]==='number'&&Math.abs(v)<=100)dst[k]=v}};
   one(W,out);out.C={};if(W.C&&typeof W.C==='object')one(W.C,out.C);out.M={};if(W.M&&typeof W.M==='object')for(const a in W.M)if(a in ARCHN&&W.M[a]&&typeof W.M[a]==='object'){out.M[a]={};one(W.M[a],out.M[a])}

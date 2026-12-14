@@ -7,7 +7,7 @@ Read this first at the start of every chat, and update it at the end.
 - The phone app (GitHub Pages, https://marcuush.github.io/Deck-Choom/) is built from it with `python3 tools/build.py src/index.html .`.
 - The Claude version (artifact "Deck Choom", slug 88ab3adb-c09e-476c-9ff3-96a97ca4b5c9) is published from `src/index.html` unchanged. It is public: publish with shared_live "public" and artifact_title "Deck Choom". Treat it as a preview of the repo, never as the place to edit.
 - `offart.json` holds links to official card pictures and is refreshed every 2 hours by the "Card picture links" workflow. Only the phone app uses it. The Claude version never shows official art.
-- `firestore.rules` must be pasted by Marco into Firebase › Firestore › Rules when it changes.
+- `firestore.rules` is NOT deployed automatically. After every change to it, remind Marco to paste the whole file into Firebase › Firestore Database › Rules and tap Publish, and check he did.
 
 ## Every change
 1. Start from the latest repo (`git pull`).
@@ -29,10 +29,12 @@ Read this first at the start of every chat, and update it at the end.
 - Bots: DAEMON (the player AI) plays in four styles: Balanced, Aggro (RAZOR), Control (BASTION), Programs (GLITCH). The style decks are frozen (kept, not trained). A picked style always wins over DAEMON's matchup and race/defend tuning. CHROMESMITH builds a deck from every card; GONK builds from Marco's collection.
 - Bot stats are bot vs bot simulations. Marco's own games vs each bot are logged from Play.
 - All bots share the device's cores through one slot limiter, so phones stay responsive.
-- Shared DAEMON (phone app, signed in): each app uploads its DAEMON brain to `pool/<uid>` and every 30 minutes tests one from another player, adopting it only if it wins clearly in local games. Every uploaded brain is sanitised first.
+- Shared DAEMON pool: switched OFF on 2026-12-14 (Marco chose "off switch, code kept" after a council review). The code stays behind `POOL_ENABLED=false`, and the Firestore rule denies all access to /pool. If it ever comes back: App Check or verified Google sign-in only, server-set time (request.time), opt-in, and a one-tap undo for an adopted brain. Delete the code if fewer than 3 real users besides Marco by 2027-03-14.
+- Judge DAEMON by Marco's real games, not by bot-vs-bot results alone.
 - Sync between the Claude version and the phone app is a file (Setup › 6): each bot keeps the more-trained copy, and collections and history are merged.
 - Main path: Home, Cards, Build, Play. Everything else sits under More.
 
 ## Log
+- 2026-12-14: Shared DAEMON pool switched off (app flag plus Firestore rule denying /pool).
 - 2026-12-14: Marco confirmed all 12 rule cases.
 - 2026-12-14: GitHub made the master copy. Sons folded into DAEMON styles. Sync file. Shared DAEMON pool. Version footer, More menu, automatic checks, NOTES.md. CHROMESMITH and GONK now start from a quick seed, so their first deck shows within minutes on a phone.
