@@ -42,3 +42,4 @@ Read this first at the start of every chat, and update it at the end.
 - 2026-12-14: Shared DAEMON pool switched off (app flag plus Firestore rule denying /pool).
 - 2026-12-14: Marco confirmed all 12 rule cases.
 - 2026-12-14: GitHub made the master copy. Sons folded into DAEMON styles. Sync file. Shared DAEMON pool. Version footer, More menu, automatic checks, NOTES.md. CHROMESMITH and GONK now start from a quick seed, so their first deck shows within minutes on a phone.
+- 2026.12.14-8: Face-down Legends show the card back with the colours inverted (black and yellow). With a back photo, the app inverts it on a canvas (bright to black, dark to yellow, not a CSS invert, which would turn yellow blue). Without one, a yellow version of the built-in back is used. The official back is not bundled (no official art in the repo or the Claude version); Marco uploads his own photo in Setup section 4.
