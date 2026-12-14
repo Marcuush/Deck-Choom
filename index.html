@@ -186,7 +186,7 @@ header{padding-bottom:14px}
 .hact{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}.hh{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .hlist{list-style:none;padding:0;margin:6px 0 12px}.hlist li{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}.hlist b{color:var(--y)}
 #logoHome{display:block;line-height:0}#subnav[hidden]{display:none}
-body.is-home{background:#0f0e13}body.is-home header{height:0;padding:0!important;margin:0;background:none;box-shadow:none;clip-path:none;border:0}body.is-home header>:not(nav){display:none}
+body.is-home{background:#0f0e13}body.is-home header{padding:0 max(4vw,14px)!important;margin:0;box-shadow:none;clip-path:none;border:0}body.is-home header>:not(nav){display:none}
 body.is-home #home>div>h2{color:var(--y)}body.is-home #home>div>h3{color:var(--cy)}body.is-home .hacct{color:var(--mute)}
 .hnav{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0 12px}@media(min-width:1100px){.hnav{grid-template-columns:repeat(6,1fr)}}
 .hbig{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:#fceb07;color:#0a0a0a;border:0;padding:18px 18px 20px;min-height:130px;cursor:pointer;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px));box-shadow:inset 4px 0 0 var(--red);transition:transform .12s}
@@ -800,7 +800,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.14-13'; // bump on every change: date plus a number
+const APPV='2026.12.14-14'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
