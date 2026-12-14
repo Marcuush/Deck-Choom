@@ -464,6 +464,7 @@ main{scroll-margin-top:0}
       <p class="small"><b>Colours</b> (only these)</p><div class="bar" id="bpCols"></div>
       <p class="small"><b>Legends it must use</b> (up to 3)</p><div class="bar ofgrid" id="bpLegs"></div>
       <p class="small"><b>Focus on</b> keywords or classifications</p><div class="bar ofgrid"><select id="bpF1" aria-label="Focus 1"></select><select id="bpF2" aria-label="Focus 2"></select><label class="small" style="display:flex;gap:8px;align-items:center">At least <input type="number" id="bpMin" min="1" max="40" value="8" style="width:72px"> cards</label></div>
+      <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="bpDeep" style="min-height:auto"> Thorough search: tests twice as many decks with far more games. Can take an hour or more on a phone.</label>
       <div class="bar"><button class="ghost" id="bpReset" type="button">Clear settings</button></div></details>
     <div class="bar"><button id="go">Build and simulate</button></div>
     <div id="metaHint"></div>
@@ -809,7 +810,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.14-23'; // bump on every change: date plus a number
+const APPV='2026.12.14-24'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -2420,17 +2421,19 @@ async function optimize(style,onProg){
   const all={};Object.values(S.cards).forEach(c=>all[c.k]=c.type==='Legend'?1:3);
   const bench=seedDecks(all,M).res.filter(x=>x.list.length>=40);
   const opps=gauntlet();
-  const starts=style&&style!=='best'?mine.res.slice(0,16).map((x,i)=>({x,v:styleScore(x.list,style)*2-i/16})).sort((a,b)=>b.v-a.v).slice(0,8).map(o=>o.x):mine.res.slice(0,8),G=Math.max(240,opps.length*12),STEPS=200;
+  // quick by default (about 4 starting decks, 50 swaps each, 300 games per test); Thorough is the old, much longer search
+  const deep=!!$('#bpDeep')?.checked,NST=deep?8:4;
+  const starts=style&&style!=='best'?mine.res.slice(0,16).map((x,i)=>({x,v:styleScore(x.list,style)*2-i/16})).sort((a,b)=>b.v-a.v).slice(0,NST).map(o=>o.x):mine.res.slice(0,NST),G=deep?Math.max(480,opps.length*6):300,STEPS=deep?120:50,MISS=deep?30:15,TH=deep?.006:.01;
   const out=[];let done=0,fin=0;const total=starts.length*(STEPS+4),NS=starts.length;onProg(0,`Testing ${NS} starting deck${NS===1?'':'s'} against ${opps.length} test decks…`);
   // the starting decks improve independently, so they all run at once on the worker threads (same games and results as one by one, just faster)
   const one=async s=>{
     let list=s.list.slice(),wr=await wrB({L:s.L,list},opps,G,11);const first=wr,added={},cut={};done+=2;onProg(done/total,'Swapping cards and keeping the swaps that win more…');
-    if(list.length>=40)for(let step=0;step<STEPS;step++){
+    let miss=0;if(list.length>=40)for(let step=0;step<STEPS;step++){if(miss>=MISS){done+=STEPS-step;onProg(done/total,'Swapping cards and keeping the swaps that win more…');break}
       const r=rng(step*31+7),rm=r()*list.length|0,cnt={};list.forEach(c=>cnt[c.k]=(cnt[c.k]||0)+1);
       let pool=s.pool.filter(p=>p.c!==list[rm]&&(cnt[p.c.k]||0)<p.q);if(BP.focus.length&&focusHit(list[rm],BP.focus)&&list.filter(c=>focusHit(c,BP.focus)).length<=BP.min)pool=pool.filter(p=>focusHit(p.c,BP.focus));
       if(pool.length){const add=pool[r()*pool.length|0].c,next=list.slice();next[rm]=add;
         const w=await wrB({L:s.L,list:next},opps,G,11);
-        if(w+STW*styleScore(next,style)>wr+STW*styleScore(list,style)+.004){const old=list[rm];cut[old.n]=(cut[old.n]||0)+1;added[add.n]=(added[add.n]||0)+1;list=next;wr=w}}
+        if(w+STW*styleScore(next,style)>wr+STW*styleScore(list,style)+TH){const old=list[rm];cut[old.n]=(cut[old.n]||0)+1;added[add.n]=(added[add.n]||0)+1;list=next;wr=w;miss=0}else miss++}else miss++
       if(++done%3===0)onProg(done/total,'Swapping cards and keeping the swaps that win more…');
     }
     onProg(done/total,'Final check of the finished decks…');const rep=list.length>=40?await simReportA({L:s.L,list}):{wr:0,wt:0},final=rep.wr;done+=2;fin++;onProg(done/total,`Final check of the finished decks… ${fin} of ${NS} done`);
