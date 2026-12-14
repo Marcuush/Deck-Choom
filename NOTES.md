@@ -13,7 +13,7 @@ Read this first at the start of every chat, and update it at the end.
 1. Start from the latest repo (`git pull`).
 2. Bump `APPV` in `src/index.html` (date plus a number). It shows in the footer of every page.
 3. Run `node tests/ci.js` and fix anything that fails. The same check runs on GitHub on every push ("Checks" workflow).
-4. Rebuild the phone app, commit, push, then republish the Claude version.
+4. Rebuild the phone app, commit, then `git pull --rebase` before pushing (the "Card picture links" workflow commits offart.json after every push, so a plain push can be rejected). Check the push output, then republish the Claude version.
 5. Add a line to the log below.
 
 ## Standing rules from Marco
