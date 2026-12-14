@@ -781,6 +781,7 @@ main{scroll-margin-top:0}
 
     <h3>7. Sync with your other copy</h3>
     <p class="muted">The Claude version and the phone app keep separate saves. Save a sync file in one, then load it in the other. Each bot (DAEMON and its styles, CHROMESMITH, GONK) keeps whichever copy has trained more, so nothing goes backwards. Your collection, decks, real matches and Play history are merged. Card pictures are moved separately with the zip in step 4.</p>
+    <p class="muted">On the BLACKWALL computer, a DAEMON you load this way is treated as a lesson: BLACKWALL plays it in test games and only adopts it if it clearly wins. So to teach BLACKWALL what the Claude version's DAEMON learned, copy the sync code in the Claude version and paste it here on the BLACKWALL computer.</p>
     <div class="bar"><button id="syOut">Save sync file</button><button class="ghost" id="syCopy">Copy sync code</button><label class="btnlike ghost" for="syIn" style="background:transparent;color:var(--cy);border:1px solid var(--cy)">Load sync file</label><input type="file" id="syIn" accept=".json,application/json,text/plain" hidden><span id="syMsg" class="small"></span></div>
     <textarea id="syTxt" placeholder="Or paste a sync code here" style="min-height:60px"></textarea>
     <div class="bar"><button class="ghost" id="syPaste">Load pasted code</button></div>
@@ -808,7 +809,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.14-22'; // bump on every change: date plus a number
+const APPV='2026.12.14-23'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -914,7 +915,8 @@ function syncPack(){return JSON.stringify({dc:1,at:Date.now(),ai:S.ai||null,lab:
 const sySc=x=>x?(x.kept||0)+(x.tried||0)+(x.games||0)/1e7:-1;
 async function syncApply(txt){let o;try{o=JSON.parse(txt)}catch(e){return 'That is not a Deck Choom sync file.'}if(!o||o.dc!==1)return 'That is not a Deck Choom sync file.';
   TR.on=false;LAB.on=false;GK.on=false;for(const k in PB)PB[k].on=false;await sleep(1500);const got=[];
-  if(o.ai&&o.ai.W&&sySc(o.ai)>sySc(S.ai)){S.ai=o.ai;got.push('DAEMON')}
+  if(o.ai&&o.ai.W&&isTrainer()&&S.ai&&S.ai.W){S.ai.lessonQ={W:o.ai.W,label:`the imported DAEMON (V${(o.ai.kept|0)+1})`};got.push('DAEMON, as a lesson BLACKWALL will test before using')}
+  else if(o.ai&&o.ai.W&&sySc(o.ai)>sySc(S.ai)){S.ai=o.ai;got.push('DAEMON')}
   if(o.lab&&o.lab.L&&sySc(o.lab)>sySc(S.lab)){S.lab=o.lab;got.push('CHROMESMITH')}
   if(o.gonk&&o.gonk.L&&sySc(o.gonk)>sySc(S.gonk)){S.gonk=o.gonk;got.push('GONK')}
   S.pb=S.pb||{};for(const k in (o.pb||{})){const x=o.pb[k];if(x&&x.L&&sySc(x)>sySc(S.pb[k])){S.pb[k]=x;got.push(STYLE[k]+' style deck')}}
@@ -1052,22 +1054,32 @@ const TR_FRESH=15*60e3;
 async function trainerCheck(col){if(!col)return;clearInterval(trHB);clearInterval(trPull);TRAINER_OTHER=false;
   if(isTrainer()){const beat=()=>{col.doc('trainer').set({at:Date.now(),v:1}).catch(()=>{});bwPublish()};beat();trHB=setInterval(beat,2*60e3);trWake();trNote();return}
   let at=0;try{const d=await col.doc('trainer').get();if(d&&d.exists)at=d.data().at||0}catch(e){}BW_SEEN=Date.now()-at<TR_FRESH;trNote()}
-const BW_RULES="rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    // each signed-in person can read and write only their own data\n    match /data/users/{uid}/{doc=**} {\n      allow read, write: if request.auth != null && request.auth.uid == uid;\n    }\n    // shared DAEMON pool: switched off. Nobody can read or write it.\n    match /pool/{doc=**} {\n      allow read, write: if false;\n    }\n    // BLACKWALL: any signed-in app may read its brain; only the owner's account may publish it.\n    // The app's \"Copy Firebase rules\" button (Setup, section 6, on the BLACKWALL computer) fills in the id.\n    match /blackwall/brain {\n      allow read: if request.auth != null;\n      allow write: if request.auth != null && request.auth.uid == 'OWNER_UID'\n        && request.resource.data.keys().hasOnly(['W', 'kept', 'games', 'at', 'v'])\n        && request.resource.data.W is string && request.resource.data.W.size() < 150000;\n    }\n  }\n}\n";
+const BW_RULES="rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    // each signed-in person can read and write only their own data\n    match /data/users/{uid}/{doc=**} {\n      allow read, write: if request.auth != null && request.auth.uid == uid;\n    }\n    // shared DAEMON pool: switched off. Nobody can read or write it.\n    match /pool/{doc=**} {\n      allow read, write: if false;\n    }\n    // BLACKWALL: any signed-in app may read its brain; only the owner's account may publish it.\n    // The app's \"Copy Firebase rules\" button (Setup, section 6, on the BLACKWALL computer) fills in the id.\n    match /blackwall/brain {\n      allow read: if true;\n      allow write: if request.auth != null && request.auth.uid == 'OWNER_UID'\n        && request.resource.data.keys().hasOnly(['W', 'kept', 'games', 'at', 'v'])\n        && request.resource.data.W is string && request.resource.data.W.size() < 150000;\n    }\n  }\n}\n";
 document.addEventListener('click',e=>{if(e.target.id!=='bwRules'||!uid)return;const v=BW_RULES.replace('OWNER_UID',uid),m=$('#bwRulesMsg');const fb=()=>{m.textContent='Copy is blocked here. Your account id is '+uid};if(navigator.clipboard)navigator.clipboard.writeText(v).then(()=>m.textContent='Copied. Paste it into Firebase › Firestore Database › Rules and tap Publish.',fb);else fb()});
 var BW_SEEN=false;const BWON=()=>!!(window.FBCONF&&db&&uid);
 // BLACKWALL publishes its brain to one document that only Marco's account may write (see firestore.rules); any signed-in app may read it
 async function bwPublish(){if(!BWON()||!isTrainer()||!S.ai||!(S.ai.kept>0)||S.ai.bwPub===S.ai.kept)return;try{const W=poolClean(S.ai.W);if(!W)return;const j=JSON.stringify(W);if(j.length>150000)return;
   await db.collection('blackwall').doc('brain').set({W:j,kept:S.ai.kept|0,games:Math.min(1e12,S.ai.games|0),at:Date.now(),v:1});S.ai.bwPub=S.ai.kept;S.ai.bwErr=0;saveAI()}catch(e){S.ai.bwErr=1}trNote()}
+// where BLACKWALL's brain comes from: Firestore when signed in to the phone app, otherwise blackwall.json
+// (copied from Firestore every 2 hours by a GitHub job, and shipped beside the Claude version's page)
+async function bwSrc(){if(BWON()){try{const d=await db.collection('blackwall').doc('brain').get();if(d&&d.exists)return d.data()}catch(e){}}
+  try{const r=await fetch('blackwall.json',{cache:'no-store'});if(!r.ok)return null;const x=await r.json();return x&&typeof x.W==='string'?x:null}catch(e){return null}}
+// test another brain against this DAEMON and adopt it only if it clearly wins (same bar as BLACKWALL's lessons): 1 adopted, 0 not, -1 stopped
+async function lessonTry(W,cur,seed,label){const C={...W0,...W};const s1=await duel(C,cur,1200,seed+21);if(s1<0)return -1;let s2=0,ok=false;if(s1>.52){s2=await duel(C,cur,2400,seed+22);if(s2<0)return -1;ok=s2>.52}
+  S.ai.tried++;S.ai.games+=s2?8640:2880;if(!ok)return 0;const vb=await duel(C,W0,2000,4242);if(vb<0)return -1;if(vb<(S.ai.vsBase??.5)-.003)return 0;
+  S.ai.W={...W,v3:1};S.ai.kept++;S.ai.vsBase=vb;applyAI();const pc=Math.round(s2*1000)/10;
+  S.ai.last={t:Date.now(),txt:`Took a lesson from ${label}. Its play beat the previous version in ${pc}% of games.`};
+  S.ai.log=[`${new Date().toLocaleString()}: took a lesson from ${label}; it beat the previous AI ${pc}% of games`,...(S.ai.log||[])].slice(0,12);return 1}
 // a lesson: test BLACKWALL's latest brain against this DAEMON and adopt it only if it clearly wins
-async function bwLesson(cur,seed){S.ai.bwT=Date.now();let x;try{const d=await db.collection('blackwall').doc('brain').get();if(!d||!d.exists){saveAI();return}x=d.data()}catch(e){saveAI();return}if(x&&x.kept>=0){S.ai.bwV=(x.kept|0)+1;S.ai.bwAt=x.at||0}
-  if(!x||typeof x.W!=='string'||x.W.length>150000){saveAI();return}let W;try{W=poolClean(JSON.parse(x.W))}catch(e){saveAI();return}if(!W||Object.keys(W).length<12){saveAI();return}
-  const sg=poolSig(W);if(S.ai.bwSig===sg||sg===poolSig(poolClean(cur)||{})){saveAI();return}S.ai.bwSig=sg;
-  const C={...W0,...W};const s1=await duel(C,cur,1200,seed+21);if(s1<0)return;let s2=0,ok=false;if(s1>.52){s2=await duel(C,cur,2400,seed+22);if(s2<0)return;ok=s2>.52}
-  S.ai.tried++;S.ai.games+=s2?8640:2880;S.ai.bwTry=(S.ai.bwTry||0)+1;
-  if(ok){const vb=await duel(C,W0,2000,4242);if(vb<0)return;if(vb>=(S.ai.vsBase??.5)-.003){S.ai.W={...W,v3:1};S.ai.kept++;S.ai.bwK=(S.ai.bwK||0)+1;S.ai.vsBase=vb;applyAI();
-    S.ai.last={t:Date.now(),txt:`Took a lesson from BLACKWALL${S.ai.bwV?' V'+S.ai.bwV:''}. Its play beat this DAEMON in ${Math.round(s2*1000)/10}% of games.`};
-    S.ai.log=[`${new Date().toLocaleString()}: took a lesson from BLACKWALL${S.ai.bwV?' V'+S.ai.bwV:''}; it beat the previous AI ${Math.round(s2*1000)/10}% of games`,...(S.ai.log||[])].slice(0,12)}}
+async function bwLesson(cur,seed){S.ai.bwT=Date.now();const x=await bwSrc();if(!x){saveAI();return}if(x.kept>=0){S.ai.bwV=(x.kept|0)+1;S.ai.bwAt=x.at||0}
+  if(typeof x.W!=='string'||x.W.length>150000){saveAI();return}let W;try{W=poolClean(JSON.parse(x.W))}catch(e){saveAI();return}if(!W||Object.keys(W).length<12){saveAI();return}
+  const sg=poolSig(W);if(S.ai.bwSig===sg||sg===poolSig(poolClean(cur)||{})){saveAI();return}S.ai.bwSig=sg;S.ai.bwTry=(S.ai.bwTry||0)+1;
+  const r=await lessonTry(W,cur,seed,'BLACKWALL'+(S.ai.bwV?' V'+S.ai.bwV:''));if(r<0)return;if(r===1)S.ai.bwK=(S.ai.bwK||0)+1;
   saveAI();renderTrain();trNote()}
+// BLACKWALL taking a lesson from a DAEMON imported with a sync file (for example the Claude version's)
+async function bwImportLesson(cur,seed){const q=S.ai.lessonQ;delete S.ai.lessonQ;saveAI();let W=null;try{W=poolClean(q.W)}catch(e){}
+  if(!W||Object.keys(W).length<12)return;if(poolSig(W)===poolSig(poolClean(cur)||{})){S.ai.lastImp={t:Date.now(),label:q.label,r:'same'};saveAI();return}
+  const r=await lessonTry(W,cur,seed,q.label);if(r<0){S.ai.lessonQ=q;saveAI();return}S.ai.lastImp={t:Date.now(),label:q.label,r:r===1?'kept':'not'};saveAI();renderTrain();trNote()}
 async function trainerPullNow(col){const rd=async k=>{try{const d=await col.doc(k).get();return d&&d.exists?JSON.parse(d.data().json||'null'):null}catch(e){return null}};
   const sc=x=>x?(x.kept||0)+(x.tried||0):-1;const [ai,lab,gk,pb]=await Promise.all([rd('ai'),rd('lab'),rd('gonk'),rd('pbots')]);
   if(ai&&ai.W&&sc(ai)>=sc(S.ai))S.ai=ai;if(lab&&lab.L&&(lab.tried||0)>=(S.lab?.tried||0))S.lab=lab;if(gk&&gk.L&&(gk.tried||0)>=(S.gonk?.tried||0))S.gonk=gk;
@@ -1076,7 +1088,7 @@ async function trainerPullNow(col){const rd=async k=>{try{const d=await col.doc(
 async function trWake(){try{if(navigator.wakeLock&&isTrainer()&&document.visibilityState==='visible')trLock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&isTrainer())trWake()});
 function trNote(){const rb=$('#bwRulesBar');if(rb)rb.hidden=!(isTrainer()&&uid&&window.FBCONF);const cb=$('#trOn');if(cb)cb.checked=isTrainer();const e=$('#trStat');const a=S.ai||{};
-  const t=isTrainer()?(uid&&window.FBCONF?`On: this computer is BLACKWALL. It trains around the clock and publishes each improvement for every DAEMON to learn from${a.bwPub?` (last published: upgrade #${a.bwPub})`:''}.${a.bwErr?' Publishing is blocked: paste the BLACKWALL rules into Firebase (your account id is '+uid+').':''} Keep this window open and on screen, and stop the computer from sleeping.`:'On, but BLACKWALL can only publish from the phone app while signed in.'):`Off. ${BW_SEEN?'BLACKWALL is online. ':''}This DAEMON checks BLACKWALL for a lesson every 30 minutes while it trains${a.bwTry?`: ${a.bwTry} tested, ${a.bwK||0} adopted`:''}.`;
+  const t=isTrainer()?(uid&&window.FBCONF?`On: this computer is BLACKWALL. It trains around the clock and publishes each improvement for every DAEMON to learn from${a.bwPub?` (last published: V${(a.bwPub|0)+1})`:''}.${a.lessonQ?` Waiting to test ${a.lessonQ.label} as a lesson.`:''}${a.lastImp?` Last imported lesson, ${a.lastImp.label}: ${a.lastImp.r==='kept'?'it won, so BLACKWALL adopted it':a.lastImp.r==='same'?'same brain as BLACKWALL, nothing to learn':'it did not beat BLACKWALL, so it was not used'} (${ago(a.lastImp.t)}).`:''}${a.bwErr?' Publishing is blocked: paste the BLACKWALL rules into Firebase (your account id is '+uid+').':''} Keep this window open and on screen, and stop the computer from sleeping.`:'On, but BLACKWALL can only publish from the phone app while signed in.'):`Off. ${BW_SEEN?'BLACKWALL is online. ':''}This DAEMON checks BLACKWALL for a lesson every 30 minutes while it trains${window.FBCONF&&uid?'':' (from the copy of BLACKWALL that ships with the app)'}${a.bwTry?`: ${a.bwTry} tested, ${a.bwK||0} adopted`:''}.`;
   if(e)e.textContent=t;const n=$('#trHead');if(n)n.hidden=true;document.querySelectorAll('.nmP').forEach(x=>x.textContent=isTrainer()?'BLACKWALL':'DAEMON')}
 document.addEventListener('change',e=>{if(e.target.id!=='trOn')return;try{localStorage.setItem('dcTrainer',e.target.checked?'1':'0')}catch(_){}if(e.target.checked){TRAINER_OTHER=false;autoDone=false;autoStart();if(db&&uid)trainerCheck(db.collection('data/users/'+uid))}else{clearInterval(trHB);if(trLock)try{trLock.release()}catch(_){}trLock=null;if(db&&uid)db.collection('data/users/'+uid).doc('trainer').set({at:0,v:1}).catch(()=>{})}trNote()});
 /* ---------- sets and printings ---------- */
@@ -2034,7 +2046,8 @@ async function trainLoop(){if(TR.on)return;TR.on=true;TR.pool=TR.pool||trainPool
   TR.teach=TR.teach||[];let rnd=0;
   while(TR.on){const cur={...W0,...S.ai.W},keys=Object.keys(WSP),seed=(Date.now()%1e9)|0,R=rng(seed);
     if(POOLON()&&Date.now()-(S.ai.poolT||0)>30*60e3&&TR.teach.length>=120){await poolStep(cur,seed);continue}
-    if(BWON()&&!isTrainer()&&Date.now()-(S.ai.bwT||0)>30*60e3&&TR.teach.length>=120){await bwLesson(cur,seed);continue}
+    if(isTrainer()&&S.ai.lessonQ){await bwImportLesson(cur,seed);continue}
+    if(!isTrainer()&&Date.now()-(S.ai.bwT||0)>30*60e3&&TR.teach.length>=120){await bwLesson(cur,seed);continue}
     // every so often, let deep search play some games and keep the choices it made, as examples for quick play to learn from
     if(rnd++%15===0||TR.teach.length<120){const C2=Array.from({length:NW},(_,i)=>({n:1,seed:seed+i*31}));const W3={...cur,look:3};
       const got=await runChunks('P',C2,c=>({op:'teach',W:W3,N:c.n,seed:c.seed,wd:WD,la:LEGARCH}),c=>teachSync(TR.pool,W3,c.n,c.seed),()=>!TR.on,async X=>{if(X.pv!==TR.pv){const x=await X.call({op:'pool',pool:TR.pool});if(x.err)X.ok=false;else X.pv=TR.pv}});

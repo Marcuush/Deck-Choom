@@ -9,10 +9,10 @@ service cloud.firestore {
     match /pool/{doc=**} {
       allow read, write: if false;
     }
-    // BLACKWALL: any signed-in app may read its brain; only the owner's account may publish it.
+    // BLACKWALL: anyone may read its brain (it is only bot settings, nothing personal); only the owner's account may publish it.
     // The app's "Copy Firebase rules" button (Setup, section 6, on the BLACKWALL computer) fills in the id.
     match /blackwall/brain {
-      allow read: if request.auth != null;
+      allow read: if true;
       allow write: if request.auth != null && request.auth.uid == 'OWNER_UID'
         && request.resource.data.keys().hasOnly(['W', 'kept', 'games', 'at', 'v'])
         && request.resource.data.W is string && request.resource.data.W.size() < 150000;

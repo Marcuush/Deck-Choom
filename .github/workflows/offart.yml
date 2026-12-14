@@ -1,8 +1,8 @@
-name: Card picture links
+name: Card picture links and BLACKWALL
 on:
   push:
     branches: [main]
-    paths-ignore: [offart.json]
+    paths-ignore: [offart.json, blackwall.json]
   schedule:
     - cron: '17 */2 * * *'
   workflow_dispatch:
@@ -14,8 +14,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/offart.py
+      - run: python3 tools/bwbrain.py
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
           git add offart.json
-          git diff --cached --quiet || (git commit -m "Update card picture links" && git push)
+          git add blackwall.json 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Update card picture links and BLACKWALL" && git push)
