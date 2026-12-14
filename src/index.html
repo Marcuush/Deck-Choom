@@ -348,6 +348,10 @@ main{scroll-margin-top:0}
 .is-mull #toTop{display:none!important}
 .pxmullbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pxmullbar p{margin:0;flex:1 1 160px;font-size:14px!important;line-height:1.35}
 .pxmore{margin:6px 0}.pxmore summary{cursor:pointer;color:var(--cy);font-weight:700;padding:8px 0}
+
+.pc.back{background:var(--cbk,none) center/100% 100% no-repeat,repeating-linear-gradient(45deg,#1b0f1a 0 6px,#251226 6px 12px)!important;border-color:#3a1f33}
+.pc.back .pcbk::after{display:none}
+.pc.back .pcbk{align-items:flex-end;padding-bottom:6%;text-shadow:0 0 3px #000,0 0 6px #000}
 </style>
 </head>
 <body>
@@ -723,6 +727,8 @@ main{scroll-margin-top:0}
     <h3>4. Card art for every card</h3>
     <p class="muted">Pick a zip of card images (like the card art pack) or many image files at once. Each one is matched to its card by file name and stored by card, so it shows everywhere that card appears, including cards you don't own yet and cards you add later. Names can be the card's name (like "Japantown Jonin.jpg" or "v-streetkid.png") or its number in the main set (like "005.jpg" or "WNC-005a.png"). A new picture replaces the old one for that card. The pictures are saved only in your private account data, never as files in the shared app, so nobody else can open them.</p>
     <div class="bar"><label class="btnlike" for="imgIn">Choose images or a zip</label><input type="file" id="imgIn" accept="image/*,.zip,application/zip" multiple hidden><span id="imgMsg" class="small"></span></div>
+    <p class="muted">Card back for Play: the app has its own built-in back. You can use a photo of your real card back instead.</p>
+    <div class="bar"><label class="btnlike" for="cbIn">Choose a card back photo</label><input type="file" id="cbIn" accept="image/*" hidden><button class="ghost" id="cbDel">Use the built-in back</button><span id="cbMsg" class="small"></span></div>
     <p class="muted">Moving to another device or the phone app? Download all your pictures as one zip here, then pick that zip with the button above on the other device.</p>
     <div class="bar"><button class="ghost" id="artZip">Download all my card pictures (.zip)</button><span id="artZipMsg" class="small"></span></div>
 
@@ -766,7 +772,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'bastion',n:'BASTION',d:'Cautious. Keeps Blockers home, holds answers, wins the long game.',W:{blkHold:1,risk:2,vBlk:2.5,defT:3,fightT:2},pref:d=>archOfDeck(d)==='ctl'||d.list.filter(c=>fx(c).blk).length>=6},
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}}];BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.14-6'; // bump on every change: date plus a number
+const APPV='2026.12.14-7'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -1124,6 +1130,10 @@ async function migratePhotos(old){let n=0;for(const k in old){const p=old[k];if(
     await dropAsset(p)}
   for(const k of Object.keys(S.photos))if(typeof S.photos[k]!=='string')delete S.photos[k];
   savePhotos();await phq;try{await db.collection('data/users/'+uid).doc('photos').set({json:'{}'})}catch(e){}if(n){renderList();renderOwned()}}
+const CBK_SVG="<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 63 88\"><defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#14101f\"/><stop offset=\"1\" stop-color=\"#2a0f22\"/></linearGradient><pattern id=\"c\" width=\"9\" height=\"9\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 4.5H4.5V0M9 4.5H4.5V9\" fill=\"none\" stroke=\"#02eafc\" stroke-opacity=\".16\" stroke-width=\".5\"/><circle cx=\"4.5\" cy=\"4.5\" r=\".7\" fill=\"#02eafc\" fill-opacity=\".3\"/></pattern></defs><rect width=\"63\" height=\"88\" fill=\"url(#g)\"/><rect width=\"63\" height=\"88\" fill=\"url(#c)\"/><rect x=\"3\" y=\"3\" width=\"57\" height=\"82\" fill=\"none\" stroke=\"#fa0c3c\" stroke-opacity=\".75\" stroke-width=\"1\"/><path d=\"M3 14L14 3M49 85L60 74\" stroke=\"#fceb07\" stroke-width=\"1.4\"/><path d=\"M31.5 28L45 36V52L31.5 60L18 52V36Z\" fill=\"#0c0b14\" stroke=\"#02eafc\" stroke-width=\"1.3\"/><path d=\"M22 44Q31.5 34 41 44Q31.5 54 22 44Z\" fill=\"none\" stroke=\"#fceb07\" stroke-width=\"1.4\"/><circle cx=\"31.5\" cy=\"44\" r=\"3\" fill=\"#fa0c3c\"/></svg>";
+function applyBack(){const ph=S.photos&&typeof S.photos.__back==='string'?S.photos.__back:'';document.documentElement.style.setProperty('--cbk',ph?`url("${ph}")`:`url("data:image/svg+xml,${encodeURIComponent(CBK_SVG)}")`);const m=$('#cbMsg');if(m&&!m.dataset.busy)m.textContent=ph?'Using your photo of the card back.':'Using the built-in Deck Choom card back.'}
+document.addEventListener('change',async e=>{if(e.target.id!=='cbIn'||!e.target.files.length)return;const m=$('#cbMsg');m.dataset.busy=1;m.textContent='Saving…';try{const {blob,data}=await resizeImg(e.target.files[0],480);await storePhoto('__back',blob,data);savePhotos();delete m.dataset.busy;applyBack();try{pxRender()}catch(_){}}catch(err){delete m.dataset.busy;m.textContent="Couldn't use that picture. Try another."}e.target.value=''});
+document.addEventListener('click',e=>{if(e.target.id!=='cbDel')return;if(S.photos.__back){delete S.photos.__back;PHX.add('__back');savePhotos()}applyBack();try{pxRender()}catch(_){}});
 async function storePhoto(k,blob,data){const old=S.photos[k];S.photos[k]=data;PHD.add(k);await dropAsset(old)}
 // turn a photo by 90, 180 or 270 degrees clockwise
 async function rotImg(src,deg){const im=await new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>ok(i);i.onerror=no;i.src=src});const q=deg%180!==0,cv=document.createElement('canvas');
@@ -2717,7 +2727,7 @@ function renderMore(){const b=$('#moreBox');if(!b)return;b.innerHTML=MORE.map(([
 document.addEventListener('click',e=>{const b=e.target.closest('[data-v2]');if(b)go(b.dataset.v2)});
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{const g=GRP.find(x=>x[0]===t.dataset.g);go(g[0]==='more'?'more':lastIn[g[0]]||g[2][0][0])}));
 $('#subnav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
-addEventListener('popstate',route);setTimeout(setFoot,1500);setTimeout(()=>{try{trNote()}catch(e){}},1600);addEventListener('hashchange',route);
+addEventListener('popstate',route);setTimeout(setFoot,1500);try{applyBack()}catch(e){}setTimeout(()=>{try{applyBack()}catch(e){}},4000);setTimeout(()=>{try{trNote()}catch(e){}},1600);addEventListener('hashchange',route);
 /* ---------- card text box: tap a card name anywhere to read it ---------- */
 const NAMEK={};function nameIdx(){for(const c of Object.values(S.cards))NAMEK[c.n.toLowerCase()]=c.k}
 function cardFromText(t){if(!Object.keys(NAMEK).length)nameIdx();t=(t||'').split('\n')[0].replace(/^\s*#\S+\s+/,'').replace(/^\s*\d+\s*[×x]\s*/,'').replace(/^\s*\d+\s+(?=\D)/,'').trim().toLowerCase();return S.cards[NAMEK[t]]||null}
@@ -3135,7 +3145,7 @@ function pxLogHtml(){let h='<div class="rplog small" id="pxLog" style="max-heigh
     else if(e.end!=null)h+=`${open?'</ul>':''}<p class="note"><b>${e.end===.5?'Draw':e.end===1?'You win':esc(AIN.P)+' wins'}</b>: ${esc(e.why)}.</p>`,open=0;
     else if(e.t)h+=`${open?'':'<ul>'}<li><span class="rp${e.w}">${e.w?esc(AIN.P):'You'}</span> ${esc(e.w?e.t.replace(/^Sells .+? for an Eddie/,'Sells a card for an Eddie'):e.t.replace(/^(Plays|Goes|Draws|Equips|Calls|Sells|Reacts)\b/,m=>({Plays:'Play',Goes:'Go',Draws:'Draw',Equips:'Equip',Calls:'Call',Sells:'Sell',Reacts:'React'})[m]))}${e.why?` <i class="pxwhy">(${esc(e.why)})</i>`:''}</li>${open?'':'</ul>'}`}
   return h+(open?'</ul>':'')+'</div>'}
-function pxRender(){try{document.body.classList.toggle('is-mull',!!(PX&&PX.ph==='mull'));if(PX&&PX.ph==='mull'&&!PX.mullScr){PX.mullScr=1;setTimeout(()=>{const z=document.querySelector('.zhand'),sn=document.getElementById('subnav');if(z){const off=(sn&&!sn.hidden?sn.getBoundingClientRect().height:0)+12;scrollTo(0,Math.max(0,z.getBoundingClientRect().top+scrollY-off))}},60)}}catch(e){}if(PX&&PX.H)try{pxHistHint()}catch(e){}const B=PX&&PX.H&&!PX.nofl&&PX.ph!=='review'&&document.querySelector('#practice.on')?pxFlSnap():null;FKC={};pxRender0();try{pxSndLog()}catch(e){}if(B)try{pxFlPlay(B)}catch(e){}if(PX&&PX.ph==='roll'&&PX.rollAnim!==PX.roll){PX.rollAnim=PX.roll;pxRollAnim()}}
+function pxRender(){try{applyBack()}catch(e){}try{document.body.classList.toggle('is-mull',!!(PX&&PX.ph==='mull'));if(PX&&PX.ph==='mull'&&!PX.mullScr){PX.mullScr=1;setTimeout(()=>{const z=document.querySelector('.zhand'),sn=document.getElementById('subnav');if(z){const off=(sn&&!sn.hidden?sn.getBoundingClientRect().height:0)+12;scrollTo(0,Math.max(0,z.getBoundingClientRect().top+scrollY-off))}},60)}}catch(e){}if(PX&&PX.H)try{pxHistHint()}catch(e){}const B=PX&&PX.H&&!PX.nofl&&PX.ph!=='review'&&document.querySelector('#practice.on')?pxFlSnap():null;FKC={};pxRender0();try{pxSndLog()}catch(e){}if(B)try{pxFlPlay(B)}catch(e){}if(PX&&PX.ph==='roll'&&PX.rollAnim!==PX.roll){PX.rollAnim=PX.roll;pxRollAnim()}}
 function pxRender0(){const b=$('#pxBox');if(!b)return;const q=S.practice;if(PX&&PX.H&&PX.ph!=='over'&&PX.ph!=='review'&&PX.ph!=='side'&&!PX.banner)pxTapSync();
   if(PX&&PX.ph==='side')return pxSideRender(b);
   if(PX&&PX.ph==='review'){const h=PX.hist[PX.rv],sv=[PX.H,PX.D,PX.t,PX.cur];PX.H=h.H;PX.D=h.D;PX.t=h.t;PX.cur=h.w<0?sv[3]:h.w;try{pxRender1(b,q)}finally{[PX.H,PX.D,PX.t,PX.cur]=sv}return}
