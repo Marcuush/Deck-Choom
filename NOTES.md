@@ -33,9 +33,10 @@ Read this first at the start of every chat, and update it at the end.
 - Judge DAEMON by Marco's real games, not by bot-vs-bot results alone.
 - Sync between the Claude version and the phone app is a file (Setup › 6): each bot keeps the more-trained copy, and collections and history are merged.
 - BLACKWALL (Setup › 6): a teacher bot on one always-on computer (phone app, signed in to Marco's account, box ticked). It trains DAEMON's brain around the clock and publishes it to blackwall/brain, which only Marco's uid may write (rule filled in by the app's Copy Firebase rules button). Every signed-in DAEMON checks it every 30 minutes and adopts it only if it wins clearly in local games. On that computer the player AI is named BLACKWALL. Other devices keep training their own DAEMON.
-- Main path: Home, Cards, Build, Play. Everything else sits under More.
+- Main path (Marco's priority): Home, Collection, Decks, Build, Play are one tap away in the bottom bar; everything else sits under More. Thin header (no bot cards there; they live on Home). Help text uses a plain sans font; monospace only for labels and numbers. Play setup shows deck, opponent and Start, with the rest under More options. At the mulligan the hand shows at the top with Keep/Mulligan pinned.
 
 ## Log
+- 2026-12-14: UI pass from the council review: new bottom bar, thin header, readable help text, mulligan view, shorter Play setup.
 - 2026-12-14: Training computer became BLACKWALL, the teacher bot.
 - 2026-12-14: Training computer mode.
 - 2026-12-14: Shared DAEMON pool switched off (app flag plus Firestore rule denying /pool).
