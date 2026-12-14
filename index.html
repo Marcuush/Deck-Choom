@@ -368,6 +368,8 @@ main{scroll-margin-top:0}
 .pc.back .pcbk::after{display:none}
 .pc.back.leg{background:var(--cbkL,var(--cbk,none)) center/100% 100% no-repeat,repeating-linear-gradient(45deg,#2a2604 0 6px,#3a3406 6px 12px)!important;border-color:#8a7f05}
 .pc.back .pcbk{align-items:flex-end;padding-bottom:6%;text-shadow:0 0 3px #000,0 0 6px #000}
+@media(min-width:1100px){main,body.is-play main{max-width:1680px}header .htop{flex-wrap:nowrap}header .bots{flex:1 1 0!important;margin:0!important;max-width:1200px}.view>p,.view>.muted{max-width:95ch}
+#homeBox{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"a b" "c b";grid-template-rows:auto 1fr;gap:0 32px;align-items:start}.hA{grid-area:a}.hB{grid-area:b}.hC{grid-area:c}#homeBox .hB>.hgrid:first-child{margin-top:0}#homeBox .hB .hbots{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f0e13"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Deck Choom"></head>
 <body>
@@ -800,7 +802,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.14-14'; // bump on every change: date plus a number
+const APPV='2026.12.14-15'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -2784,7 +2786,7 @@ function renderHome(){const b=$('#homeBox');if(!b)return;
   const legs=L=>`<div class="legends">${(L||[]).map(k=>S.cards[k]).filter(Boolean).map(l=>`<span class="leg" style="background:${COL[l.col[0]]||'#444'}">${esc(l.n)}</span>`).join('')}</div>`;
   const arch={};TOURN.forEach(t=>{const n=t.t.split(' · ')[0];arch[n]=(arch[n]||0)+1});const top=Object.entries(arch).sort((p,q)=>q[1]-p[1]).slice(0,4);
   const dl=(lg)=>{if(!lg)return '';const k=lg.indexOf(': ');return esc(k>0?lg.slice(k+2):lg)};
-  homeSet(b,`<div class="hhero"><img src="logo-home.webp" width="1000" height="304" alt="Deck Choom: Cyberpunk TCG deck optimizer"></div><p class="small hacct">${$('#acct')?.innerHTML||''}</p><h2 style="margin-top:0">Welcome back, choom</h2><p class="muted" style="margin:-6px 0 4px">${["Night City never sleeps, and neither do your bots.","Stack your eddies, chrome your crew, and steal some Gigs.","Fresh sims are cooking. Grab a synth-coffee.","Every deck is a gig. Let's make this one preem.","Don't be a gonk: check the meta before you sleeve up."][Math.floor(Date.now()/36e5)%5]}</p>
+  homeSet(b,`<div class="hA"><div class="hhero"><img src="logo-home.webp" width="1000" height="304" alt="Deck Choom: Cyberpunk TCG deck optimizer"></div><p class="small hacct">${$('#acct')?.innerHTML||''}</p><h2 style="margin-top:0">Welcome back, choom</h2><p class="muted" style="margin:-6px 0 4px">${["Night City never sleeps, and neither do your bots.","Stack your eddies, chrome your crew, and steal some Gigs.","Fresh sims are cooking. Grab a synth-coffee.","Every deck is a gig. Let's make this one preem.","Don't be a gonk: check the meta before you sleeve up."][Math.floor(Date.now()/36e5)%5]}</p>
   <div class="hact"><button class="ghost" data-hgo="collection">Add cards</button><button class="ghost" data-hgo="build">Build my best deck</button><button class="ghost" data-qp="1">Quick photo mode</button><button class="ghost" data-hgo="rules">Rules</button><button class="ghost" data-scan="1" hidden>Scan cards with camera</button></div>
   <div class="hgrid">
    <div class="hcard hstat"><b>${copies}</b><span>cards you own</span></div>
@@ -2796,6 +2798,7 @@ function renderHome(){const b=$('#homeBox');if(!b)return;
    <li><b>Phone:</b> open this page in your browser, then use Share › Add to Home Screen (iPhone) or the ⋮ menu › Add to Home screen (Android). It opens full screen like an app.</li>
    <li><b>Computer:</b> the Claude desktop app can install this page as its own app, with its own window.</li>
    <li><b>Offline:</b> everything you do is saved on this device, so your cards, decks, stats and tracker survive bad signal. Opening the page needs a connection, so load it before you lose signal (at the game store, open the Match tracker first). Games against ${AIN.P} and the tracker keep working once the page is open.</li></ul></details>
+  </div><div class="hB">
   <div class="hgrid two">
    <article class="hcard"><div class="hh"><h3>${AIN.P}</h3><span class="bst${TR.on?' on':''}">${TR.on?'Training':'Idle'}</span></div>
     <p class="small muted">The player AI · brain v${a?.kept||0} · ${(a?.games||0).toLocaleString()} games simulated</p>
@@ -2812,10 +2815,11 @@ function renderHome(){const b=$('#homeBox');if(!b)return;
   </div>
   <h3 class="hsub">Opponents</h3><p class="small muted" style="margin:-4px 0 8px">DAEMON plays in four styles, and CHROMESMITH plays his own deck. None of them can see your hand or your deck.</p>
   <div class="hgrid hbots">${BOTS.filter(b=>!isSon(b.id)).map(b=>{const r=botRec(b.id);return `<article class="hcard hbot"><div class="hh"><h3><svg class="bico" viewBox="0 0 48 48" aria-hidden="true"><g class="ring"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="10 6"/></g><path d="M24 9L37 16.5V31.5L24 39L11 31.5V16.5Z" fill="#1a1a24" stroke="#02eafc" stroke-width="1.5"/>${BICO[b.id]}</svg>${b.n}</h3><span class="bst">${r.w}-${r.l}</span></div><p class="small">${esc(b.d)}</p>${b.id==='chromesmith'?(S.lab?`${legs(S.lab.L)}<p class="small muted">His deck wins ${Math.round(S.lab.wt*100)}% against tournament decks in bot vs bot games. <a href="#lab">See it</a></p>`:'<p class="small muted">No deck yet. Start him on <a href="#lab">his page</a>.</p>'):b.id==='gonk'?(S.gonk&&S.gonk.L?`${legs(S.gonk.L)}<p class="small muted">Built from your cards. ${S.gonk.wt!=null?`Wins ${Math.round(S.gonk.wt*100)}% against tournament decks in bot vs bot games. `:''}<a href="#gonk">See it</a></p>`:'<p class="small muted">No deck yet. He builds one from your cards on <a href="#gonk">his page</a>.</p>'):(b.id==='daemon'?`<p class="small"><b>Styles:</b></p><ul class="small hsty">${BOTS.filter(z=>z.id==='daemon'||isSon(z.id)).map(z=>{const rr=botRec(z.id);return `<li><b>${STYLE[z.id]}</b>${isSon(z.id)?` (${z.n})`:''}: ${esc(z.d.split('. ')[1]||z.d)}${isSon(z.id)&&S.pb&&S.pb[z.id]?` <a href="#${z.id}">Deck</a>`:''} · ${rr.w}-${rr.l} <a href="#practice" data-hgo="practice" data-bot="${z.id}">Play</a></li>`}).join('')}</ul>`:b.id!=='daemon'&&S.pb&&S.pb[b.id]?`${legs(S.pb[b.id].L)}<p class="small muted">${S.pb[b.id].wt==null?'Its own deck is being tested now.':`Its own deck wins ${Math.round(S.pb[b.id].wt*100)}% against tournament decks in bot vs bot games.`} <a href="#${b.id}">See it</a></p>`:b.id!=='daemon'?'<p class="small muted">Its own deck is still being built. <a href="#${b.id}">See it</a></p>':'')}<p class="small"><b>Your real games vs ${b.n}:</b> ${r.n?`won ${r.w} of ${r.n}`:"none yet"}. Every game you finish on Play is logged here automatically.</p><button class="ghost" data-hgo="practice" data-bot="${b.id}">Play ${b.n}</button></article>`}).join('')}</div>
+  </div><div class="hC">
   <div class="hgrid two">
    <article class="hcard"><h3>Your best deck</h3>${best?`<p class="small"><b>${esc(best.name)}</b> · ${Math.round(best.wt*100)}% wins vs top-8 decks in bot vs bot games</p>${legs(best.L)}`:'<p class="small muted">Nothing saved yet, choom. Save a deck from Best deck and its simulated win rate shows up here.</p>'}<button class="ghost" data-hgo="decks">See my decks</button></article>
    <article class="hcard"><h3>What's preem in the meta</h3><p class="small muted">What the top edgerunners are running in recent top 8s:</p><ul class="small hlist">${top.map(([n,c])=>`<li><span>${esc(n)}</span><b>${c}</b></li>`).join('')}</ul><button class="ghost" data-hgo="training">See the test decks</button></article>
-  </div>`)}
+  </div></div>`)}
 function homeSet(b,h){const t=document.createElement('div');t.innerHTML=h;const N=[...t.children],O=[...b.children];if(O.length!==N.length){b.innerHTML='';b.append(...N);return}const norm=x=>x.outerHTML.replace(/ open=""/g,'');N.forEach((n,i)=>{if(norm(n)!==norm(O[i]))O[i].replaceWith(n)})}
 document.addEventListener('click',e=>{const sc=e.target.closest('[data-hsec]');if(sc){const hs=sc.dataset.hsec,mm={ai:'more',rules:'rules'};if(mm[hs]){go(mm[hs]);return}const g=GRP.find(x=>x[0]===hs);if(g)go(lastIn[g[0]]||g[2][0][0]);return}const h=e.target.closest('[data-hgo]');if(h){go(h.dataset.hgo);return}if(e.target.closest('#logoHome')){e.preventDefault();go('home')}});
 /* banner bots open their pages */
