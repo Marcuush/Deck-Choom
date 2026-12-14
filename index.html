@@ -697,6 +697,8 @@ body.is-play main{max-width:1560px}
     <h3>4. Card art for every card</h3>
     <p class="muted">Pick a zip of card images (like the card art pack) or many image files at once. Each one is matched to its card by file name and stored by card, so it shows everywhere that card appears, including cards you don't own yet and cards you add later. Names can be the card's name (like "Japantown Jonin.jpg" or "v-streetkid.png") or its number in the main set (like "005.jpg" or "WNC-005a.png"). A new picture replaces the old one for that card. The pictures are saved only in your private account data, never as files in the shared app, so nobody else can open them.</p>
     <div class="bar"><label class="btnlike" for="imgIn">Choose images or a zip</label><input type="file" id="imgIn" accept="image/*,.zip,application/zip" multiple hidden><span id="imgMsg" class="small"></span></div>
+    <p class="muted">Moving to another device or the phone app? Download all your pictures as one zip here, then pick that zip with the button above on the other device.</p>
+    <div class="bar"><button class="ghost" id="artZip">Download all my card pictures (.zip)</button><span id="artZipMsg" class="small"></span></div>
 
     <h3>5. Back up your collection</h3>
     <p class="muted">Your cards are saved to your account when you're signed in, and in this browser otherwise. Copy a backup to move them anywhere.</p>
@@ -802,6 +804,28 @@ const m=$('#imgMsg'),ix=imgIndex(),miss=[];let ok=0,i=0;
   savePhotos();renderList();renderOwned();
   m.className='small '+(ok?'ok':'err');m.textContent=`Added pictures for ${ok} card${ok===1?'':'s'}.`+(miss.length?` Couldn't match ${miss.length} file${miss.length>1?'s':''}: ${miss.slice(0,5).join(', ')}${miss.length>5?'…':''}. Rename them to the card's name (like "Japantown Jonin.jpg") or its set number (like "005.jpg") and try again.`:'')}
 document.addEventListener('change',e=>{if(e.target.id==='imgIn'&&e.target.files.length){imgBulk([...e.target.files]).finally(()=>e.target.value='')}});
+// pack every stored card picture into one plain (stored) zip, named so the importer above matches it back
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRCT[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function dataBytes(d){const m=String(d).match(/^data:([^;,]+)?(;base64)?,(.*)$/);if(!m)return null;if(!m[2])return new TextEncoder().encode(decodeURIComponent(m[3]));const bin=atob(m[3]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return {u,mime:m[1]||'image/jpeg'}}
+function zipFiles(fs){const te=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const f of fs){const nm=te.encode(f.name),crc=crc32(f.data),h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint32(14,crc,true);h.setUint32(18,f.data.length,true);h.setUint32(22,f.data.length,true);h.setUint16(26,nm.length,true);
+    parts.push(new Uint8Array(h.buffer),nm,f.data);const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x800,true);c.setUint32(16,crc,true);c.setUint32(20,f.data.length,true);c.setUint32(24,f.data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);cen.push(new Uint8Array(c.buffer),nm);off+=30+nm.length+f.data.length}
+  const cs=cen.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,fs.length,true);e.setUint16(10,fs.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/zip'})}
+function artZipBlob(){const used=new Set(),fs=[];for(const k of Object.keys(S.photos||{})){const v=S.photos[k],c=S.cards[k];if(typeof v!=='string'||!c)continue;const b=dataBytes(v);if(!b)continue;
+    const ext=/png/.test(b.mime)?'png':/webp/.test(b.mime)?'webp':'jpg';let base=c.n.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'card';let nm=base+'.'+ext,i=2;while(used.has(nm))nm=base+'-'+(i++)+'.'+ext;used.add(nm);fs.push({name:nm,data:b.u})}
+  return fs.length?{blob:zipFiles(fs),n:fs.length}:null}
+async function saveBlobFile(fn,blob){try{const dl=await dlns();if(dl){await dl.save({filename:fn,data:blob});return 'Saved '+fn+'.'}}catch(e){if(e&&e.code==='declined')return 'Not saved.'}
+  try{if(!window.claude||!window.claude.__host){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return 'Downloaded '+fn+'.'}}catch(e){}
+  return 'Saving files is blocked here.'}
+document.addEventListener('click',async e=>{if(e.target.id!=='artZip')return;const m=$('#artZipMsg');const z=artZipBlob();if(!z){m.className='small err';m.textContent='No card pictures to download yet.';return}
+  m.className='small';m.textContent='Packing '+z.n+' pictures…';const r=await saveBlobFile('deck-choom-card-pictures.zip',z.blob);m.className='small '+(/^(Saved|Downloaded)/.test(r)?'ok':'err');m.textContent=r+(/^(Saved|Downloaded)/.test(r)?' '+z.n+' pictures.':'')});
+// keep card pictures on this device too (localStorage is too small for them), so they survive without an account
+const PIDB=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('dcPhotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+let pidbT=0;function photosLocalSave(){clearTimeout(pidbT);pidbT=setTimeout(async()=>{try{const d=await PIDB(),tx=d.transaction('p','readwrite'),st=tx.objectStore('p');st.clear();for(const k in S.photos)if(typeof S.photos[k]==='string')st.put(S.photos[k],k)}catch(e){}},600)}
+(async()=>{try{const d=await PIDB(),st=d.transaction('p').objectStore('p');const ks=await new Promise((ok,no)=>{const r=st.getAllKeys();r.onsuccess=()=>ok(r.result);r.onerror=no}),vs=await new Promise((ok,no)=>{const r=st.getAll();r.onsuccess=()=>ok(r.result);r.onerror=no});
+  let n=0;ks.forEach((k,i)=>{if(typeof S.photos[k]!=='string'&&typeof vs[i]==='string'){S.photos[k]=vs[i];n++}});if(n){try{renderList();renderOwned()}catch(e){}}}catch(e){}})();
 
 /* ---------- learn from videos: decklists from descriptions, light hints from commentary ---------- */
 const VPOS=['key card','best card','mvp','strong','great','amazing','insane','busted','broken','huge','powerful','value','so good','really good','win condition','wincon','must answer','must kill','have to answer','love this','all-star','bomb','overperform','clutch','game winning','game-winning','combo','engine','staple','auto include','auto-include','always play','keep it','keep in hand','hold onto','protect','go solo','swing','big play','perfect','excellent','nuts','crazy good','carried','won me','wins games','threat'];
@@ -870,7 +894,7 @@ S.ownP={};
 function dropFrench(){for(const k of Object.keys(S.ownP)){if(/\|[^|]*(— FR|French)\|/.test(k)){const c=k.split('|')[0]+'|';S.ownP[c]=(S.ownP[c]||0)+S.ownP[k];delete S.ownP[k]}}}
 function syncOwn(){dropFrench();const o={};for(const k in S.ownP){const c=k.split('|')[0];o[c]=(o[c]||0)+S.ownP[k]}S.own=o}
 function fromOld(own){const p={};for(const k in own)p[k+'|']=own[k];return p}
-function saveLocal(){try{if(Object.values(S.photos||{}).filter(v=>typeof v==='string').length>20)throw 0;localStorage.setItem('cpdo',JSON.stringify(S))}catch(e){try{localStorage.setItem('cpdo',JSON.stringify({...S,photos:Object.fromEntries(Object.entries(S.photos||{}).filter(([k,v])=>typeof v!=='string'))}))}catch(e2){}}}
+function saveLocal(){try{photosLocalSave()}catch(e){}try{if(Object.values(S.photos||{}).filter(v=>typeof v==='string').length>20)throw 0;localStorage.setItem('cpdo',JSON.stringify(S))}catch(e){try{localStorage.setItem('cpdo',JSON.stringify({...S,photos:Object.fromEntries(Object.entries(S.photos||{}).filter(([k,v])=>typeof v!=='string'))}))}catch(e2){}}}
 let wq=Promise.resolve(),timer=0,who='';
 let autoDone=false;function autoOn(){try{return localStorage.getItem('dcAuto')!=='0'}catch(e){return true}}
 function autoStart(){if(autoDone||!autoOn())return;autoDone=true;setTimeout(()=>{if(!TR.on)trainLoop();setTimeout(()=>{if(!LAB.on)labLoop();setTimeout(()=>{if(!GK.on)gonkLoop();pbBots().forEach((b,i)=>setTimeout(()=>{if(!PB[b.id].on)pbLoop(b.id)},800*(i+1)))},800)},800)},1500)}
@@ -962,9 +986,20 @@ function genArt(c){if(ART[c.k])return ART[c.k];let h=2166136261;for(const ch of 
 
 S.photos=S.photos||{};
 const photoUrl=c=>{const p=S.photos[c.k];return p?(typeof p==='string'?p:p.url):''};
-function tile(c,action,extra){const ph=photoUrl(c);
+// phone app only: show the official card picture, loaded from the publisher's own card database, when the player has no photo of their own
+const OFFON=!!window.FBCONF;let OFFART={};try{OFFART=JSON.parse(localStorage.getItem('dcOffArt')||'{}').m||{}}catch(e){}
+const offArt=c=>OFFON&&c?(OFFART[c.k]||''):'';const shownArt=c=>photoUrl(c)||offArt(c);
+async function offArtLoad(){if(!OFFON)return;let old=0;try{old=JSON.parse(localStorage.getItem('dcOffArt')||'{}').t||0}catch(e){}if(Date.now()-old<3*864e5&&Object.keys(OFFART).length)return;
+  const m={};for(let off=0;off<2000;off+=100){let j;try{const r=await fetch('https://api.netdeck.gg/api/cards/cyberpunk?limit=100&offset='+off);if(!r.ok)break;j=await r.json()}catch(e){break}
+    const arr=Array.isArray(j)?j:(j.data||j.results||j.cards||j.items||[]);if(!arr.length)break;
+    for(const o of arr){const u=o.source_image_url||o.image_url||o.thumbnail_url;const n=o.display_name||(o.subname?o.name+': '+o.subname:o.name);if(!u||!n)continue;const c=findCard(n);if(c&&!m[c.k])m[c.k]=u}
+    if(arr.length<100)break}
+  if(Object.keys(m).length){OFFART=m;try{localStorage.setItem('dcOffArt',JSON.stringify({t:Date.now(),m}))}catch(e){}try{renderList();renderOwned()}catch(e){}}}
+document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&/cloudfront|netdeck/.test(t.src||''))t.remove()},true);
+setTimeout(offArtLoad,1200);
+function tile(c,action,extra){const ph=shownArt(c);
   return `<div class="tile${c.type==='Legend'?' leg2':''}" data-tile="${esc(c.k)}" style="--c:${COL[c.col[0]]||'#77778a'}${c.col[1]?';--c2:'+COL[c.col[1]]:''}">
-  <div class="tart">${ph?`<img src="${esc(ph)}" alt="Your photo of ${esc(c.n)}" loading="lazy">`:genArt(c)}
+  <div class="tart">${ph?`<img src="${esc(ph)}" alt="${esc(c.n)}" loading="lazy">`:genArt(c)}
   <span class="tc tl" title="Cost">${c.cost??'–'}</span>${c.ram?`<span class="tc tr" title="RAM">${c.ram} RAM</span>`:''}${c.pow!=null?`<span class="tc br" title="Power">${c.pow}</span>`:''}${extra||''}</div>
   <div class="tbody"><div class="nm cardlink">${esc(c.n)}</div><div class="meta">${esc(c.type)} · ${esc(c.rar)}${c.tags.length?' · '+esc(c.tags.slice(0,2).join(', ')):''}</div>${action||''}</div></div>`}
 async function resizeImg(file,max){const url=URL.createObjectURL(file);try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
@@ -2898,7 +2933,7 @@ function pxEnd(v,why){if(PX.puz)return pzDone(v===1);PX.over={v,why};PX.ph='over
   if(PX.src){const sig=x=>x.L.slice().sort().join()+'|'+Object.entries(x.list).sort().map(e=>e.join(':')).join();const k=sig(PX.src);const old=(q.decks||[]).find(x=>sig(x)===k);q.decks=[{...PX.src,nm:PX.an,beat:((old&&old.beat)||0)+(v===1?1:0)},...(q.decks||[]).filter(x=>sig(x)!==k)].slice(0,6)}
   saveLocal();if(db&&uid)db.collection('data/users/'+uid).doc('practice').set({json:JSON.stringify(q)}).catch(()=>{});teamSync();pxRender()}
 /* the board: every card where it sits on the real playmat. Your half: Fixer dice on the left, Gigs along the middle line, the Field, your Deck, then Legends, Eddies and Trash at your edge. DAEMON's half is the same, turned around. */
-function pxCard(c,o){o=o||{};const ph=c&&!o.back?photoUrl(c):'';const cls=['pc',o.back?'back':'',o.can?'can':'',o.sel?'sel':'',o.dim?'dim':''].filter(Boolean).join(' ');
+function pxCard(c,o){o=o||{};const ph=c&&!o.back?shownArt(c):'';const cls=['pc',o.back?'back':'',o.can?'can':'',o.sel?'sel':'',o.dim?'dim':''].filter(Boolean).join(' ');
   const st=c&&!o.back?` style="--c:${COL[c.col[0]]||'#77778a'}"`:'';const lab=o.back?(o.lab||'Face-down card'):esc(c.n);
   const inner=o.back?`<span class="pcbk">${o.txt||''}</span>`:`${ph?`<img src="${esc(ph)}" alt="" loading="lazy" draggable="false">`:genArt(c)}${c.cost!=null&&!o.noCost?`<span class="pcc">${c.cost}</span>`:''}${o.pow!=null?`<span class="pcp">${o.pow}</span>`:''}${o.tag?`<span class="pct">${o.tag}</span>`:''}<span class="pcn">${esc(c.n)}</span>`;
   const btn=`<button class="${cls}"${st}${o.k!=null?` data-pxsel="${o.k}"`:''} aria-label="${lab}" title="${lab}">${inner}${o.n!=null?`<span class="pcx">${o.n}</span>`:''}</button>`;
