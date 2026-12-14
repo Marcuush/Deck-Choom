@@ -337,7 +337,7 @@ body.is-play main{max-width:1560px}
 </head>
 <body>
 <header>
-  <div class="htop"><div class="brand"><h1 class="lgimg"><a href="#home" id="logoHome" aria-label="Deck Choom home"><img src="logo.webp" width="1000" height="304" alt="Deck Choom: Cyberpunk TCG deck optimizer"></a></h1><p class="acct" id="acct">Jacking in…</p></div>
+  <div class="htop"><div class="brand"><h1 class="lgimg"><a href="#home" id="logoHome" aria-label="Deck Choom home"><img src="logo.webp" width="1000" height="304" alt="Deck Choom: Cyberpunk TCG deck optimizer"></a></h1><p class="acct" id="acct">Jacking in…</p><p class="small" id="trHead" hidden style="margin:0">Bots trained by your training computer</p></div>
   <div class="bots">
    <div class="bot" id="botP" role="link" tabindex="0" data-go="aitrain" aria-label="Open DAEMON's page"><svg class="bico" viewBox="0 0 48 48" aria-hidden="true"><g class="ring"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="10 6"/></g><path d="M24 9L37 16.5V31.5L24 39L11 31.5V16.5Z" fill="#1a1a24" stroke="#02eafc" stroke-width="1.5"/><path d="M15 24Q24 15 33 24Q24 33 15 24Z" fill="none" stroke="#fceb07" stroke-width="2"/><circle cx="24" cy="24" r="3.4" fill="#fa0c3c"/></svg><div class="bt"><div class="bn"><span class="nmP">DAEMON</span><span class="bst" id="lvP">Idle</span></div><div class="br" id="brP">The player AI, balanced opponent</div><div class="bg"><b id="sGP">0</b> games simulated</div><div class="bu" id="sUp"></div></div></div>
    <div class="bot" id="botD" role="link" tabindex="0" data-go="lab" aria-label="Open CHROMESMITH's page"><svg class="bico" viewBox="0 0 48 48" aria-hidden="true"><g class="ring"><circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="10 6"/></g><path d="M24 9L37 16.5V31.5L24 39L11 31.5V16.5Z" fill="#1a1a24" stroke="#02eafc" stroke-width="1.5"/><path d="M15 30H33M17 30V27H31V30M20 27L21 24H27L28 27" fill="none" stroke="#fceb07" stroke-width="1.8"/><path d="M22 21L29 14M27 12L31 16" stroke="#fa0c3c" stroke-width="2.4" stroke-linecap="square"/><path d="M33 20L35 19M32 23H34.5" stroke="#02eafc" stroke-width="1.4"/></svg><div class="bt"><div class="bn"><span class="nmD">CHROMESMITH</span><span class="bst" id="lvD">Idle</span></div><div class="br" id="brD">The deck AI</div><div class="bg"><b id="sGD">0</b> games simulated</div><div class="bleg" id="sLeg"></div></div></div>
@@ -716,7 +716,12 @@ body.is-play main{max-width:1560px}
     <textarea id="bkIn" placeholder="Paste a collection backup or a list like &quot;3 Card Name&quot; to restore"></textarea>
     <div class="bar"><button class="ghost" id="bkLoad">Restore collection</button></div>
 
-    <h3>6. Sync with your other copy</h3>
+    <h3>6. Training computer</h3>
+    <p class="muted">Let an old computer train the bots around the clock. On that computer, open this app, sign in with the same account, tick the box below, and leave the window open on screen with sleep turned off. It saves the bots to your account. Your other devices then stop training and pick up its latest bots every 5 minutes. The phone app and the Claude version use separate accounts, so a training computer serves the version it runs in; use the sync file below to move bots between the two.</p>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="trOn"> This device is my training computer</label>
+    <p class="small" id="trStat"></p>
+
+    <h3>7. Sync with your other copy</h3>
     <p class="muted">The Claude version and the phone app keep separate saves. Save a sync file in one, then load it in the other. Each bot (DAEMON and its styles, CHROMESMITH, GONK) keeps whichever copy has trained more, so nothing goes backwards. Your collection, decks, real matches and Play history are merged. Card pictures are moved separately with the zip in step 4.</p>
     <div class="bar"><button id="syOut">Save sync file</button><button class="ghost" id="syCopy">Copy sync code</button><label class="btnlike ghost" for="syIn" style="background:transparent;color:var(--cy);border:1px solid var(--cy)">Load sync file</label><input type="file" id="syIn" accept=".json,application/json,text/plain" hidden><span id="syMsg" class="small"></span></div>
     <textarea id="syTxt" placeholder="Or paste a sync code here" style="min-height:60px"></textarea>
@@ -744,7 +749,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'bastion',n:'BASTION',d:'Cautious. Keeps Blockers home, holds answers, wins the long game.',W:{blkHold:1,risk:2,vBlk:2.5,defT:3,fightT:2},pref:d=>archOfDeck(d)==='ctl'||d.list.filter(c=>fx(c).blk).length>=6},
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}}];BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.14-3'; // bump on every change: date plus a number
+const APPV='2026.12.14-4'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -942,7 +947,7 @@ function fromOld(own){const p={};for(const k in own)p[k+'|']=own[k];return p}
 function saveLocal(){try{photosLocalSave()}catch(e){}try{if(Object.values(S.photos||{}).filter(v=>typeof v==='string').length>20)throw 0;localStorage.setItem('cpdo',JSON.stringify(S))}catch(e){try{localStorage.setItem('cpdo',JSON.stringify({...S,photos:Object.fromEntries(Object.entries(S.photos||{}).filter(([k,v])=>typeof v!=='string'))}))}catch(e2){}}}
 let wq=Promise.resolve(),timer=0,who='';
 let autoDone=false;function autoOn(){try{return localStorage.getItem('dcAuto')!=='0'}catch(e){return true}}
-function autoStart(){if(autoDone||!autoOn())return;autoDone=true;setTimeout(()=>{if(!TR.on)trainLoop();setTimeout(()=>{if(!LAB.on)labLoop();setTimeout(()=>{if(!GK.on)gonkLoop()},800)},800)},1500)}
+function autoStart(){if(autoDone||TRAINER_OTHER||(!autoOn()&&!isTrainer()))return;autoDone=true;setTimeout(()=>{if(!TR.on)trainLoop();setTimeout(()=>{if(!LAB.on)labLoop();setTimeout(()=>{if(!GK.on)gonkLoop()},800)},800)},1500)}
 function autoHtml(){return `<label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" class="autoChk" ${autoOn()?'checked':''}> Train automatically when the app opens</label>`}
 document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('autoChk')){try{localStorage.setItem('dcAuto',e.target.checked?'1':'0')}catch(_){}document.querySelectorAll('.autoChk').forEach(c=>c.checked=e.target.checked)}});
 function acct(state){if(state==='local')autoStart();const a=$('#acct');if(!a)return;const nm=who?'Signed in as '+who:'Signed in with your Claude account';
@@ -976,10 +981,31 @@ const noAcct=setTimeout(()=>{if(!uid)acct('local')},12000);
   if(b.exists){const x=JSON.parse(b.data().json||'{}');if(Object.keys(x).length>=Object.keys(S.cards).length)S.cards=x}
   if(a.exists){const d=a.data();const p=d.ownP?{...d.ownP}:fromOld(d.own||{});if(Object.keys(p).length)S.ownP=p}
   if(c.exists){const m=JSON.parse(c.data().json||'[]');if(m.length>=S.meta.length)S.meta=m}
+  try{await trainerCheck(col)}catch(e){}
   builtin();syncOwn();saveLocal();renderAll();autoStart();
   if(Object.values(oldPh).some(p=>p&&typeof p!=='string'))setTimeout(()=>migratePhotos(oldPh),3000);
 }catch(e){if(!uid)acct('local');else autoStart()}})();
 
+
+/* ---------- training computer: one always-on device trains the bots and saves them to this account; other devices stop training and pick up its results ---------- */
+var TRAINER_OTHER=false,trHB=0,trPull=0,trLock=null;function isTrainer(){try{return localStorage.getItem('dcTrainer')==='1'}catch(e){return false}}
+const TR_FRESH=15*60e3;
+async function trainerCheck(col){if(!col)return;clearInterval(trHB);clearInterval(trPull);
+  if(isTrainer()){const beat=()=>col.doc('trainer').set({at:Date.now(),v:1}).catch(()=>{});beat();trHB=setInterval(beat,2*60e3);trWake();TRAINER_OTHER=false;trNote();return}
+  let at=0;try{const d=await col.doc('trainer').get();if(d&&d.exists)at=d.data().at||0}catch(e){}
+  TRAINER_OTHER=Date.now()-at<TR_FRESH;trNote();
+  trPull=setInterval(async()=>{let a2=0;try{const d=await col.doc('trainer').get();if(d&&d.exists)a2=d.data().at||0}catch(e){}const was=TRAINER_OTHER;TRAINER_OTHER=Date.now()-a2<TR_FRESH;
+    if(TRAINER_OTHER){if(TR.on||LAB.on||GK.on){TR.on=false;LAB.on=false;GK.on=false}await trainerPullNow(col)}else if(was){autoDone=false;autoStart()}trNote()},5*60e3);
+  if(TRAINER_OTHER)await trainerPullNow(col)}
+async function trainerPullNow(col){const rd=async k=>{try{const d=await col.doc(k).get();return d&&d.exists?JSON.parse(d.data().json||'null'):null}catch(e){return null}};
+  const sc=x=>x?(x.kept||0)+(x.tried||0):-1;const [ai,lab,gk,pb]=await Promise.all([rd('ai'),rd('lab'),rd('gonk'),rd('pbots')]);
+  if(ai&&ai.W&&sc(ai)>=sc(S.ai))S.ai=ai;if(lab&&lab.L&&(lab.tried||0)>=(S.lab?.tried||0))S.lab=lab;if(gk&&gk.L&&(gk.tried||0)>=(S.gonk?.tried||0))S.gonk=gk;
+  if(pb){S.pb=S.pb||{};for(const k in pb)if(pb[k]&&pb[k].L&&(!S.pb[k]||(pb[k].tried||0)>=(S.pb[k].tried||0)))S.pb[k]=pb[k]}
+  try{applyAI()}catch(e){}saveLocal();try{botStats();homeLive();renderTrain();renderLab();renderGonk()}catch(e){}}
+async function trWake(){try{if(navigator.wakeLock&&isTrainer()&&document.visibilityState==='visible')trLock=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&isTrainer())trWake()});
+function trNote(){const cb=$('#trOn');if(cb)cb.checked=isTrainer();const e=$('#trStat');const t=isTrainer()?(uid?'On. This device trains the bots and saves them to your account. Keep this window open and on screen, and stop the computer from sleeping.':'On, but you are not signed in, so results stay on this device. Sign in to share them.'):TRAINER_OTHER?'Your training computer is running. This device does not train; it picks up the latest bots every 5 minutes.':'Off. No training computer has checked in during the last 15 minutes.';if(e)e.textContent=t;const n=$('#trHead');if(n)n.hidden=!TRAINER_OTHER}
+document.addEventListener('change',e=>{if(e.target.id!=='trOn')return;try{localStorage.setItem('dcTrainer',e.target.checked?'1':'0')}catch(_){}if(e.target.checked){TRAINER_OTHER=false;autoDone=false;autoStart();if(db&&uid)trainerCheck(db.collection('data/users/'+uid))}else{clearInterval(trHB);if(trLock)try{trLock.release()}catch(_){}trLock=null;if(db&&uid)db.collection('data/users/'+uid).doc('trainer').set({at:0,v:1}).catch(()=>{})}trNote()});
 /* ---------- sets and printings ---------- */
 const GROUPS=[['Welcome to Night City (main set)',['Welcome to Night City']],['Embracing Power starter deck',['Embracing Power']],['The Heist starter deck',['The Heist —']],
   ['Pre-Release kit',['Pre-Release']],['Box Toppers',['Box Toppers']],['Set 1 Promos',['Set 1 Promos']],['Judge Promos',['Judge Promos']],
@@ -2659,7 +2685,7 @@ function renderMore(){const b=$('#moreBox');if(!b)return;b.innerHTML=MORE.map(([
 document.addEventListener('click',e=>{const b=e.target.closest('[data-v2]');if(b)go(b.dataset.v2)});
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{const g=GRP.find(x=>x[0]===t.dataset.g);go(g[0]==='more'?'more':lastIn[g[0]]||g[2][0][0])}));
 $('#subnav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
-addEventListener('popstate',route);setTimeout(setFoot,1500);addEventListener('hashchange',route);
+addEventListener('popstate',route);setTimeout(setFoot,1500);setTimeout(()=>{try{trNote()}catch(e){}},1600);addEventListener('hashchange',route);
 /* ---------- card text box: tap a card name anywhere to read it ---------- */
 const NAMEK={};function nameIdx(){for(const c of Object.values(S.cards))NAMEK[c.n.toLowerCase()]=c.k}
 function cardFromText(t){if(!Object.keys(NAMEK).length)nameIdx();t=(t||'').split('\n')[0].replace(/^\s*#\S+\s+/,'').replace(/^\s*\d+\s*[×x]\s*/,'').replace(/^\s*\d+\s+(?=\D)/,'').trim().toLowerCase();return S.cards[NAMEK[t]]||null}

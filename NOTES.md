@@ -32,9 +32,11 @@ Read this first at the start of every chat, and update it at the end.
 - Shared DAEMON pool: switched OFF on 2026-12-14 (Marco chose "off switch, code kept" after a council review). The code stays behind `POOL_ENABLED=false`, and the Firestore rule denies all access to /pool. If it ever comes back: App Check or verified Google sign-in only, server-set time (request.time), opt-in, and a one-tap undo for an adopted brain. Delete the code if fewer than 3 real users besides Marco by 2027-03-14.
 - Judge DAEMON by Marco's real games, not by bot-vs-bot results alone.
 - Sync between the Claude version and the phone app is a file (Setup › 6): each bot keeps the more-trained copy, and collections and history are merged.
+- Training computer (Setup › 6): one device ticked as trainer trains around the clock, keeps the screen awake and writes a heartbeat to data/users/<uid>/trainer every 2 minutes. Other devices on the same account stop training while the heartbeat is under 15 minutes old and pull the bots every 5 minutes, keeping the more-trained copy. Only the owner's private data is used.
 - Main path: Home, Cards, Build, Play. Everything else sits under More.
 
 ## Log
+- 2026-12-14: Training computer mode.
 - 2026-12-14: Shared DAEMON pool switched off (app flag plus Firestore rule denying /pool).
 - 2026-12-14: Marco confirmed all 12 rule cases.
 - 2026-12-14: GitHub made the master copy. Sons folded into DAEMON styles. Sync file. Shared DAEMON pool. Version footer, More menu, automatic checks, NOTES.md. CHROMESMITH and GONK now start from a quick seed, so their first deck shows within minutes on a phone.
