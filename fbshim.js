@@ -9,7 +9,7 @@
   function boot(){if(ready)return ready;ready=(async()=>{if(!C||!C.apiKey)return null;
       await load(base+'firebase-app-compat.js');await Promise.all([load(base+'firebase-auth-compat.js'),load(base+'firebase-firestore-compat.js')]);
       const app=firebase.initializeApp(C),auth=firebase.auth(),fs=firebase.firestore();
-      try{await auth.getRedirectResult()}catch(e){window.__fbErr=e&&e.message}
+      try{await auth.getRedirectResult()}catch(e){window.__fbErr=e}
       const user=await new Promise(r=>{const un=auth.onAuthStateChanged(u=>{un();r(u)})});
       return {auth,fs,user}})().catch(()=>null);
     return ready}
@@ -28,8 +28,8 @@
     <button class="pri" data-g>Continue with Google</button><hr style="border:0;border-top:1px solid #2e2d39;margin:12px 0">
     <input type="email" placeholder="Email" autocomplete="email"><input type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
     <div><button data-in>Sign in</button><button data-up>Create account</button><button data-rs>Forgot password</button></div><div class="fbmsg"></div><button data-x style="margin-top:10px">Close</button></div>`;
-    const m=d.querySelector('.fbmsg'),[em,pw]=d.querySelectorAll('input'),done=()=>location.reload(),err=e=>{m.textContent=(e&&e.message||'Something went wrong').replace(/^Firebase: /,'')};
-    d.querySelector('[data-g]').onclick=()=>{const p=new firebase.auth.GoogleAuthProvider();(standalone()?F.auth.signInWithRedirect(p):F.auth.signInWithPopup(p).then(done)).catch(e=>{if(/popup/i.test(e.code||''))F.auth.signInWithRedirect(p);else err(e)})};
+    const m=d.querySelector('.fbmsg'),[em,pw]=d.querySelectorAll('input'),done=()=>location.reload(),err=e=>{const c=(e&&e.code)||'',H={'auth/unauthorized-domain':'Google sign-in is blocked for this site: add marcuush.github.io under Authentication › Settings › Authorized domains in Firebase.','auth/operation-not-allowed':'This sign-in method is switched off: enable it under Authentication › Sign-in method in Firebase.','auth/popup-closed-by-user':'The Google window was closed before signing in.','auth/cancelled-popup-request':'Sign-in was cancelled.','auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email yet: tap Create account.','auth/email-already-in-use':'That email already has an account: tap Sign in.','auth/weak-password':'Use at least 6 characters.','auth/invalid-email':'That email address looks wrong.','auth/network-request-failed':'No connection to Firebase. Check your internet.'};m.textContent=(H[c]||((e&&e.message)||'Something went wrong').replace(/^Firebase: /,''))+(c?' ('+c+')':'')};
+    d.querySelector('[data-g]').onclick=()=>{const p=new firebase.auth.GoogleAuthProvider();m.textContent='Opening Google…';F.auth.signInWithPopup(p).then(done).catch(e=>{if(/popup-blocked|operation-not-supported/i.test(e.code||''))F.auth.signInWithRedirect(p).catch(err);else err(e)})};
     d.querySelector('[data-in]').onclick=()=>F.auth.signInWithEmailAndPassword(em.value.trim(),pw.value).then(done,err);
     d.querySelector('[data-up]').onclick=()=>F.auth.createUserWithEmailAndPassword(em.value.trim(),pw.value).then(done,err);
     d.querySelector('[data-rs]').onclick=()=>F.auth.sendPasswordResetEmail(em.value.trim()).then(()=>{m.textContent='Reset email sent.'},err);
@@ -38,5 +38,5 @@
     const F=await T(boot(),5000);const host=document.querySelector('.brand');if(!host)return;const chip=document.createElement('div');chip.className='fbchip';host.appendChild(chip);
     if(!F){chip.innerHTML='<button disabled>Offline: sign-in unavailable</button>';return}
     if(F.user){chip.innerHTML='<button data-o>Sign out</button>';chip.querySelector('[data-o]').onclick=()=>F.auth.signOut().then(()=>location.reload())}
-    else{chip.innerHTML='<button data-s>Sign in to sync</button>';chip.querySelector('[data-s]').onclick=()=>dlg(F)}});
+    else{chip.innerHTML='<button data-s>Sign in to sync</button>';chip.querySelector('[data-s]').onclick=()=>dlg(F);if(window.__fbErr){dlg(F);const e=window.__fbErr;window.__fbErr=null;setTimeout(()=>{const x=document.querySelector('.fbmsg');if(x)x.textContent='Google sign-in failed: '+((e&&e.code)||(e&&e.message)||'unknown error')},0)}}});
 })();
