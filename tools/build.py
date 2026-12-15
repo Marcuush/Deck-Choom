@@ -21,7 +21,7 @@ for f in ['icon-192.png','icon-512.png','fbshim.js','firestore.rules']:
   sp=os.path.join(here,f)
   if not os.path.exists(sp):sp=os.path.join(os.path.dirname(here),f)
   if os.path.abspath(sp)!=os.path.abspath(os.path.join(out,f)):shutil.copy(sp,out)
-if not os.path.exists(os.path.join(out,'firebase-config.js')):open(os.path.join(out,'firebase-config.js'),'w').write('// paste the Firebase web config here to turn on sign-in\nwindow.FBCONF=null;\n')
+sys.path.insert(0,here);import fbconfig;fbconfig.write(out)  # firebase-config.js from .env (git-ignored)
 for f in ['logo.webp','logo-home.webp']:
   sp=os.path.join(os.path.dirname(src),f)
   if not os.path.exists(sp):sp=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(src))),f)
