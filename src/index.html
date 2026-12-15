@@ -346,6 +346,7 @@ header .br,header .bu,header #botP .bleg,header .sons{display:none!important}
 header .bleg{display:flex!important;flex-direction:row;flex-wrap:wrap;gap:2px!important;margin-top:3px!important;flex:1 1 100%;min-width:0}header .bleg:empty{display:none!important}header .bleg i{display:block;flex:0 1 auto;min-width:12px;max-width:100%;font-size:9px!important;line-height:1.3;padding:1px 4px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header .bg{font-size:0!important;white-space:nowrap;margin:0}header .bg b{display:inline;font-size:10px}header .bg::after{content:" games";font-size:10px}
 header #botP{grid-column:auto!important}
+.bar[hidden],div[hidden]{display:none!important}
 .bpprog{margin:10px 0 16px}.bphd{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}.bppct{font:700 22px/1 "Chakra Petch",sans-serif;color:#fceb07}.bptrack{position:relative;height:10px;background:#22222e;overflow:hidden}.bptrack i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#fa0c3c,#fceb07);transition:width .4s ease}.bptrack s{position:absolute;left:80%;top:0;bottom:0;width:2px;background:#ecebf3;opacity:.6}.bpeta{margin:6px 0 0}.edprog{margin:6px 0 10px}.edprog p{margin:4px 0 0}
 header .bver{font:inherit;color:#02eafc;margin-left:3px}.hbot h3 .bver{color:#fceb07;margin-left:4px}.bwv{font-size:10px;color:#a3a1b0}header .bwv{flex:1 1 100%;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bot .bver{color:#02eafc}.vlist{padding-left:18px;margin:6px 0}.vlist li{margin:3px 0}
 header .bt{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px}header .bn{display:contents}header .bn>span:first-child{flex:1 1 100%;font-size:12px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -817,7 +818,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.15-3'; // bump on every change: date plus a number
+const APPV='2026.12.15-4'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
