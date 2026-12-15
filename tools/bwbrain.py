@@ -7,8 +7,21 @@ cfg = open('firebase-config.js').read()
 key = re.search(r'apiKey:"([^"]+)"', cfg).group(1)
 pid = re.search(r'projectId:"([^"]+)"', cfg).group(1)
 url = f'https://firestore.googleapis.com/v1/projects/{pid}/databases/(default)/documents/blackwall/brain?key={key}'
+# Send the site as Referer, so this still works if the API key is restricted to the site's address.
+H = {'Referer': 'https://marcuush.github.io/'}
+# With App Check enforced, trade the debug token (repository secret) for an App Check token.
+dbg = os.environ.get('FIREBASE_APPCHECK_DEBUG_TOKEN', '').strip()
+if dbg:
+    app = re.search(r'appId:"([^"]+)"', cfg).group(1)
+    try:
+        req = urllib.request.Request(f'https://firebaseappcheck.googleapis.com/v1/projects/{pid}/apps/{app}:exchangeDebugToken?key={key}',
+                                     data=json.dumps({'debugToken': dbg}).encode(), headers={**H, 'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            H['X-Firebase-AppCheck'] = json.load(r)['token']
+    except Exception as e:
+        print('App Check debug token exchange failed:', e)
 try:
-    with urllib.request.urlopen(url, timeout=30) as r:
+    with urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=30) as r:
         doc = json.load(r)
 except Exception as e:
     print('No BLACKWALL brain readable yet:', e); sys.exit(0)

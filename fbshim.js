@@ -3,17 +3,22 @@
    With no config (window.FBCONF empty) or no connection, the app simply runs in local mode. */
 (function(){
   if(window.claude)return;
-  const C=window.FBCONF;const V='10.14.1',base='https://www.gstatic.com/firebasejs/'+V+'/';
+  const C=window.FBCONF,AK=window.FBAPPCHECK;let AC=null;const V='10.14.1',base='https://www.gstatic.com/firebasejs/'+V+'/';
   const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
   let ready=null;
   function boot(){if(ready)return ready;ready=(async()=>{if(!C||!C.apiKey)return null;
-      await load(base+'firebase-app-compat.js');await Promise.all([load(base+'firebase-auth-compat.js'),load(base+'firebase-firestore-compat.js')]);
-      const app=firebase.initializeApp(C),auth=firebase.auth(),fs=firebase.firestore();
+      await load(base+'firebase-app-compat.js');await Promise.all([load(base+'firebase-auth-compat.js'),load(base+'firebase-firestore-compat.js')].concat(AK?[load(base+'firebase-app-check-compat.js')]:[]));
+      const app=firebase.initializeApp(C);
+      // App Check: proves each request comes from this app on this site, so a copied API key is useless elsewhere
+      if(AK){try{firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider(AK),true);AC=firebase.appCheck()}catch(e){console.warn('App Check failed to start',e)}}
+      const auth=firebase.auth(),fs=firebase.firestore();
       // only wait for a Google redirect result when this tab actually started one: otherwise getRedirectResult can stall for many seconds (third-party cookie checks)
       let pend=false;try{pend=sessionStorage.getItem('fbRedir')==='1';sessionStorage.removeItem('fbRedir')}catch(e){}if(pend){try{await auth.getRedirectResult()}catch(e){window.__fbErr=e}}
       const user=await new Promise(r=>{const un=auth.onAuthStateChanged(u=>{un();r(u)})});
       return {auth,fs,user}})().catch(()=>null);
     return ready}
+  // App Check token for the app's own REST calls (visitor counter); null when App Check is off
+  window.fbAppCheckToken=async()=>{if(!AK)return null;try{await boot();return AC?(await AC.getToken(false)).token:null}catch(e){return null}};
   const T=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
   window.claude={use:async k=>{const F=await T(boot(),60000);if(!F)return null;
     if(k==='user')return {id:async()=>F.user?F.user.uid:null,profiles:async ids=>{const o={};for(const i of ids)if(F.user&&i===F.user.uid)o[i]={name:F.user.displayName||F.user.email||''};return o}};

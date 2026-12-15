@@ -827,7 +827,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.15-9'; // bump on every change: date plus a number
+const APPV='2026.12.15-10'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -1086,7 +1086,7 @@ function visPing(){try{const C=window.FBCONF;if(!C||!C.projectId||!C.apiKey||isO
   let id=L.getItem('dcVisId');if(!id){const a=new Uint8Array(12);crypto.getRandomValues(a);id=Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');L.setItem('dcVisId',id);L.setItem('dcVisF',String(now))}
   const first=+L.getItem('dcVisF')||now,base='projects/'+C.projectId+'/databases/(default)/documents';
   const body={writes:[{update:{name:base+'/visits/'+id,fields:{first:{integerValue:String(first)},last:{integerValue:String(now)},acct:{booleanValue:L.getItem('dcVisAcct')==='1'}}},updateMask:{fieldPaths:['first','last','acct']},updateTransforms:[{fieldPath:'n',increment:{integerValue:'1'}}]}]};
-  fetch('https://firestore.googleapis.com/v1/'+base+':commit?key='+encodeURIComponent(C.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:true}).then(r=>{if(r.ok)L.setItem('dcVisT',String(now))}).catch(()=>{})}catch(e){}}
+  (window.fbAppCheckToken?window.fbAppCheckToken():Promise.resolve(null)).then(t=>fetch('https://firestore.googleapis.com/v1/'+base+':commit?key='+encodeURIComponent(C.apiKey),{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{'X-Firebase-AppCheck':t}:{}),body:JSON.stringify(body),keepalive:true})).then(r=>{if(r.ok)L.setItem('dcVisT',String(now))}).catch(()=>{})}catch(e){}}
 setTimeout(visPing,15000);
 async function visShow(){const m=$('#visMsg'),o=$('#visOut');if(!m||!o)return;o.innerHTML='';
   if(!window.FBCONF){m.textContent='Visitors are counted in the phone app only. Open it there.';return}
