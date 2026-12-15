@@ -827,7 +827,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.15-10'; // bump on every change: date plus a number
+const APPV='2026.12.15-11'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -1031,7 +1031,7 @@ function syncOwn(){dropFrench();const o={};for(const k in S.ownP){const c=k.spli
 function fromOld(own){const p={};for(const k in own)p[k+'|']=own[k];return p}
 function saveLocal(){try{photosLocalSave()}catch(e){}try{if(Object.values(S.photos||{}).filter(v=>typeof v==='string').length>20)throw 0;localStorage.setItem('cpdo',JSON.stringify(S))}catch(e){try{localStorage.setItem('cpdo',JSON.stringify({...S,photos:Object.fromEntries(Object.entries(S.photos||{}).filter(([k,v])=>typeof v!=='string'))}))}catch(e2){}}}
 let wq=Promise.resolve(),timer=0,who='';
-let autoDone=false;function autoOn(){try{return localStorage.getItem('dcAuto')!=='0'}catch(e){return true}}
+let autoDone=false,cloudIn=false,cloudBusy=false;function autoOn(){try{return localStorage.getItem('dcAuto')!=='0'}catch(e){return true}}
 function autoStart(){if(autoDone||TRAINER_OTHER||(!autoOn()&&!isTrainer()))return;autoDone=true;setTimeout(()=>{if(!TR.on)trainLoop();setTimeout(()=>{if(!LAB.on)labLoop();setTimeout(()=>{if(!GK.on)gonkLoop()},800)},800)},1500)}
 function autoHtml(){return `<label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" class="autoChk" ${autoOn()?'checked':''}> Train automatically when the app opens</label>`}
 document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('autoChk')){try{localStorage.setItem('dcAuto',e.target.checked?'1':'0')}catch(_){}document.querySelectorAll('.autoChk').forEach(c=>c.checked=e.target.checked)}});
@@ -1045,10 +1045,14 @@ const PR=(()=>{try{return JSON.parse(document.getElementById('printdata').textCo
 function builtin(){try{for(const o of JSON.parse(document.getElementById('carddata').textContent)){const c=norm(o);if(c&&!S.cards[c.k])S.cards[c.k]=c}}catch(e){}}
 builtin();syncOwn();
 const noAcct=setTimeout(()=>{if(!uid)acct(window.FBCONF?'wait':'local')},12000);
+// a slow or stuck account must not stop the bots: after 20 s train on this device's saved copy; nothing is written to the account until it has loaded
+setTimeout(()=>{if(!cloudIn&&!cloudBusy)autoStart()},20000);
 (async()=>{try{db=await claude.use('db');const u=await claude.use('user');if(!db||!u){acct('local');return}uid=await u.id();if(!uid){acct('local');return}
   try{const ps=await u.profiles([uid]);who=ps?.[uid]?.name||''}catch(e){}acct('saved');
   const col=db.collection('data/users/'+uid);
   const [a,b,c,dd,ai,lb,ph,mt,gk,pq,vd]=await Promise.all([col.doc('collection').get(),col.doc('cards').get(),col.doc('meta').get(),col.doc('decks').get(),col.doc('ai').get().catch(()=>null),col.doc('lab').get().catch(()=>null),col.doc('photos').get().catch(()=>null),col.doc('matches').get().catch(()=>null),col.doc('gonk').get().catch(()=>null),col.doc('practice').get().catch(()=>null),col.doc('video').get().catch(()=>null)]);
+  // the account has answered: pause any training that started early on this device's copy, merge, then start again from the better brain
+  cloudBusy=true;if(TR.on||LAB.on||GK.on){TR.on=false;LAB.on=false;GK.on=false;await sleep(1500)}autoDone=false;
   if(ai&&ai.exists){const x=JSON.parse(ai.data().json||'null');if(x&&x.W&&(!S.ai||(x.kept||0)+(x.tried||0)>=(S.ai.kept||0)+(S.ai.tried||0)))S.ai=x;const bk=JSON.parse(ai.data().bak||'null');if(bk&&!S.aiBak)S.aiBak=bk}
   if(lb&&lb.exists){const x=JSON.parse(lb.data().json||'null');if(x&&x.L&&(!S.lab||(x.tried||0)>=(S.lab.tried||0)))S.lab=x;const bk=JSON.parse(lb.data().bak||'null');if(bk&&!S.labBak)S.labBak=bk}
   let oldPh={};if(ph&&ph.exists){oldPh=JSON.parse(ph.data().json||'{}')}
@@ -1067,9 +1071,9 @@ const noAcct=setTimeout(()=>{if(!uid)acct(window.FBCONF?'wait':'local')},12000);
   if(a.exists){const d=a.data();const p=d.ownP?{...d.ownP}:fromOld(d.own||{});if(Object.keys(p).length)S.ownP=p}
   if(c.exists){const m=JSON.parse(c.data().json||'[]');if(m.length>=S.meta.length)S.meta=m}
   try{await trainerCheck(col)}catch(e){}
-  builtin();syncOwn();saveLocal();renderAll();autoStart();
+  cloudIn=true;builtin();syncOwn();saveLocal();renderAll();autoStart();
   if(Object.values(oldPh).some(p=>p&&typeof p!=='string'))setTimeout(()=>migratePhotos(oldPh),3000);
-}catch(e){if(!uid)acct('local');else autoStart()}})();
+}catch(e){cloudIn=true;if(!uid)acct('local');else autoStart()}})();
 
 
 /* ---------- training computer: one always-on device trains the bots and saves them to this account; other devices stop training and pick up its results ---------- */
@@ -2055,7 +2059,7 @@ function aiVerTrack(){const a=S.ai;if(!a)return;const v=(a.kept|0)+1;let h=Array
   if(h.length>40)h=[h[0],...h.slice(-39)];a.vh=h}
 function verHtml(){const a=S.ai,v=((a&&a.kept)|0)+1,me=isTrainer()?'BLACKWALL':'DAEMON',h=(a&&a.vh)||[{v:1,txt:'The basic DAEMON: built-in settings, before any training.'}];
   return `<h3>Versions</h3><p class="small">${me} is on <b>V${v}</b>. V1 is the basic bot, and every improvement it keeps after testing adds one.${!isTrainer()&&a&&a.bwV?` BLACKWALL, the training computer's bot, is on <b>V${a.bwV}</b>.`:''}</p><ul class="small vlist">${h.slice().reverse().map(e=>`<li><b>${e.v2?`V${e.v} to V${e.v2}`:'V'+e.v}</b>${e.t?` · ${ago(e.t)}`:''}: ${esc(e.txt||'')}</li>`).join('')}</ul>`}
-function saveAI(){try{aiVerTrack()}catch(e){}saveLocal();if(db&&uid)db.collection('data/users/'+uid).doc('ai').set({json:JSON.stringify(S.ai),bak:JSON.stringify(S.aiBak||null)}).catch(()=>{})}
+function saveAI(){try{aiVerTrack()}catch(e){}saveLocal();if(db&&uid&&cloudIn)db.collection('data/users/'+uid).doc('ai').set({json:JSON.stringify(S.ai),bak:JSON.stringify(S.aiBak||null)}).catch(()=>{})}
 
 /* ---------- shared DAEMON (phone app, signed in): every player's DAEMON shares its brain; each one is checked and tested here before it is used ---------- */
 // switched off on 2026-12-14 (council review: risk without measured users). Code kept; to turn it back on, set POOL_ENABLED=true AND open the pool rule in firestore.rules first.
@@ -2200,7 +2204,7 @@ function labWt(x){const T=tournOpps();return winRate(labDeck(x),T,Math.max(840,T
 function labWa(x){const O=labOpps();return winRate(labDeck(x),O,Math.max(840,O.length*30),778)}
 async function labWtA(x){const T=tournOpps();return wrA('D',labDeck(x),T,Math.max(840,T.length*20),777)}
 async function labWaA(x){const O=labOpps();return wrA('D',labDeck(x),O,Math.max(840,O.length*30),778)}
-function saveLab(){saveLocal();if(db&&uid)db.collection('data/users/'+uid).doc('lab').set({json:JSON.stringify(S.lab),bak:JSON.stringify(S.labBak||null)}).catch(()=>{})}
+function saveLab(){saveLocal();if(db&&uid&&cloudIn)db.collection('data/users/'+uid).doc('lab').set({json:JSON.stringify(S.lab),bak:JSON.stringify(S.labBak||null)}).catch(()=>{})}
 // quick start: test a few recent top tournament lists briefly and start from the best, so a deck shows within a minute or two even on a phone
 async function labSeed(){const T=tournOpps(),R0=rng(Date.now()%1e9|0),seen=new Set(),cand=[];
   for(const d of T){const dd=d.d||d;if(!dd||!dd.L||dd.L.length!==3||dd.list.length<40||dd.list.length>50)continue;if([...dd.L,...dd.list].some(c=>!c||promoOnly(c)||banned(c)))continue;const k=dd.L.map(c=>c.k).sort().join('|');if(seen.has(k))continue;seen.add(k);cand.push(dd);if(cand.length>=12)break}
@@ -2265,7 +2269,7 @@ const SONS={razor:'fast, cheap Units and Gear so it can attack from turn 2',bast
 const legKey=x=>(x.L||[]).slice().sort().join('|');
 // each son must fit his own style and never run the same three Legends as a brother
 const pbFits=(b,x)=>{try{const d=labDeck(x);if(b.pref&&!b.pref(d))return false;const k=legKey(x);return !pbBots().some(o=>o.id!==b.id&&S.pb&&S.pb[o.id]&&legKey(S.pb[o.id])===k)}catch(e){return false}};
-function savePB(){saveLocal();if(db&&uid)db.collection('data/users/'+uid).doc('pbots').set({json:JSON.stringify(S.pb||{})}).catch(()=>{})}
+function savePB(){saveLocal();if(db&&uid&&cloudIn)db.collection('data/users/'+uid).doc('pbots').set({json:JSON.stringify(S.pb||{})}).catch(()=>{})}
 let pbT=0;const pbTick=()=>{if(Date.now()-pbT>700){pbT=Date.now();botStats();homeLive()}};
 async function pbWr(b,x,N,seed){const T=tournOpps(),d=labDeck(x),Wa=pbW(b),C=[];for(let i=0;i<N;i+=200)C.push({i0:i,n:Math.min(200,N-i)});
   const cnt=c=>{const z=S.pb&&S.pb[b.id];if(z){z.games=(z.games||0)+c.n;pbTick()}};
@@ -2365,7 +2369,7 @@ async function gonkSeed(stop){const cands=seedDecks(S.own,{pop:{},n:0,curve:null
     const w=await wrA('G',labDeck(x),T,T.length*2,99);if(w>bw){bw=w;best=x}if(stop())return null}
   if(best)best.__w=bw;return best}
 const gonkWt=x=>{const T=tournOpps();return wrA('G',labDeck(x),T,Math.max(840,T.length*20),777)};
-function saveGonk(){saveLocal();if(db&&uid)db.collection('data/users/'+uid).doc('gonk').set({json:JSON.stringify(S.gonk)}).catch(()=>{})}
+function saveGonk(){saveLocal();if(db&&uid&&cloudIn)db.collection('data/users/'+uid).doc('gonk').set({json:JSON.stringify(S.gonk)}).catch(()=>{})}
 async function gonkLoop(){if(GK.on)return;GK.on=true;renderGonk();const stop=()=>!GK.on;
   try{
   if(!gonkLegal(S.gonk)){let x=null;if(S.gonk){x={L:S.gonk.L.slice(),list:{...S.gonk.list}};if(!gonkRepair(x,rng(Date.now()%1e9|0))||!gonkLegal(x))x=null}
