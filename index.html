@@ -660,7 +660,8 @@ main{scroll-margin-top:0}
   <section class="view" id="account"><h2>Account</h2>
     <div class="hcard"><p class="acct" id="acct">Jacking in…</p><div id="fbHost"></div>
     <p class="muted">Signed in, your cards, decks, bots, matches and practice history save to your account and sync to every device you sign in on. Signed out, they only live on this device.</p>
-    <p class="muted">To move data between the phone app and the Claude version, use the sync file in <a href="#setup">Card data, sync and BLACKWALL</a>.</p></div>
+    <p class="muted">To move data between the phone app and the Claude version, use the sync file in <a href="#mydata">Your data</a>.</p>
+    <div class="hcard" id="ownBox"><h3>Owner</h3><p class="small" id="ownMsg"></p><div class="bar" id="ownIn"><input id="ownCode" placeholder="Owner code" autocomplete="off" style="max-width:220px"><button class="ghost" id="ownGo">Unlock</button></div><div class="bar" id="ownOut" hidden><button class="ghost" id="ownLock">Lock owner tools on this device</button></div></div></div>
   </section>
   <section class="view" id="more">
     <h2>More</h2>
@@ -742,7 +743,8 @@ main{scroll-margin-top:0}
   </section>
 
   <section class="view" id="setup">
-    <h2>Setup</h2>
+    <h2>Owner tools</h2>
+    <p class="muted">Only you see this page: card data, posted decklists, videos and BLACKWALL.</p>
     <h3>1. Card database</h3>
     <p class="muted">All 156 cards released so far are built in, so there's nothing to load. When a new set comes out, you can add its cards here: open the <a href="https://api.netdeck.gg/api/cards/cyberpunk?limit=100&amp;offset=100" target="_blank" rel="noopener">official card data</a>, copy the whole page and paste it below. Cards you already have are skipped.</p>
     <textarea id="dbIn" placeholder="Paste the card data here"></textarea>
@@ -760,7 +762,18 @@ main{scroll-margin-top:0}
     <div class="bar"><button id="vidLoad">Learn from this video</button><span id="vidMsg" class="small"></span></div>
     <div id="vidList"></div>
 
-    <h3>4. Card art for every card</h3>
+    <h3>4. BLACKWALL, the teacher</h3>
+    <p class="muted">BLACKWALL is a bot that lives on one always-on computer. It trains around the clock and publishes what it learns. Every signed-in DAEMON in the phone app checks it for a lesson every 30 minutes and takes the lesson only if it clearly wins in its own test games. Only the owner's account can publish BLACKWALL. To set it up, open the phone app on that computer, sign in, tick the box below, and leave the window open on screen with sleep turned off.</p>
+    <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="trOn"> This computer is BLACKWALL</label>
+    <div id="bwRulesBar" hidden><p class="small">Firebase rules for BLACKWALL, with your account id already filled in. Paste them into Firebase › Firestore Database › Rules and tap Publish.</p><div class="bar"><button class="ghost" id="bwRules">Copy Firebase rules</button><span class="small" id="bwRulesMsg"></span></div><textarea id="bwRulesTxt" readonly rows="8" style="width:100%;font:12px/1.4 ui-monospace,monospace"></textarea></div>
+    <p class="small" id="trStat"></p>
+
+  </section>
+  <section class="view" id="mydata">
+    <h2>Your data</h2>
+    <p class="muted">Card pictures, backups and moving your progress between the Claude version and the phone app.</p>
+
+    <h3>1. Card art and card back</h3>
     <p class="muted">Pick a zip of card images (like the card art pack) or many image files at once. Each one is matched to its card by file name and stored by card, so it shows everywhere that card appears, including cards you don't own yet and cards you add later. Names can be the card's name (like "Japantown Jonin.jpg" or "v-streetkid.png") or its number in the main set (like "005.jpg" or "WNC-005a.png"). A new picture replaces the old one for that card. The pictures are saved only in your private account data, never as files in the shared app, so nobody else can open them.</p>
     <div class="bar"><label class="btnlike" for="imgIn">Choose images or a zip</label><input type="file" id="imgIn" accept="image/*,.zip,application/zip" multiple hidden><span id="imgMsg" class="small"></span></div>
     <p class="muted">Card back for Play: the app uses the official Cyberpunk TCG back, and face-down Legends use it with the colours inverted. You can use your own photo instead.</p>
@@ -768,19 +781,13 @@ main{scroll-margin-top:0}
     <p class="muted">Moving to another device or the phone app? Download all your pictures as one zip here, then pick that zip with the button above on the other device.</p>
     <div class="bar"><button class="ghost" id="artZip">Download all my card pictures (.zip)</button><span id="artZipMsg" class="small"></span></div>
 
-    <h3>5. Back up your collection</h3>
+    <h3>2. Back up your collection</h3>
     <p class="muted">Your cards are saved to your account when you're signed in, and in this browser otherwise. Copy a backup to move them anywhere.</p>
     <div class="bar"><button class="ghost" id="bkCopy">Copy my collection</button><span id="bkMsg" class="small"></span></div>
     <textarea id="bkIn" placeholder="Paste a collection backup or a list like &quot;3 Card Name&quot; to restore"></textarea>
     <div class="bar"><button class="ghost" id="bkLoad">Restore collection</button></div>
 
-    <h3>6. BLACKWALL, the teacher</h3>
-    <p class="muted">BLACKWALL is a bot that lives on one always-on computer. It trains around the clock and publishes what it learns. Every signed-in DAEMON in the phone app checks it for a lesson every 30 minutes and takes the lesson only if it clearly wins in its own test games. Only the owner's account can publish BLACKWALL. To set it up, open the phone app on that computer, sign in, tick the box below, and leave the window open on screen with sleep turned off.</p>
-    <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="trOn"> This computer is BLACKWALL</label>
-    <div id="bwRulesBar" hidden><p class="small">Firebase rules for BLACKWALL, with your account id already filled in. Paste them into Firebase › Firestore Database › Rules and tap Publish.</p><div class="bar"><button class="ghost" id="bwRules">Copy Firebase rules</button><span class="small" id="bwRulesMsg"></span></div><textarea id="bwRulesTxt" readonly rows="8" style="width:100%;font:12px/1.4 ui-monospace,monospace"></textarea></div>
-    <p class="small" id="trStat"></p>
-
-    <h3>7. Sync with your other copy</h3>
+    <h3>3. Sync with your other copy</h3>
     <p class="muted">The Claude version and the phone app keep separate saves. Save a sync file in one, then load it in the other. Each bot (DAEMON and its styles, CHROMESMITH, GONK) keeps whichever copy has trained more, so nothing goes backwards. Your collection, decks, real matches and Play history are merged. Card pictures are moved separately with the zip in step 4.</p>
     <p class="muted">On the BLACKWALL computer, a DAEMON you load this way is treated as a lesson: BLACKWALL plays it in test games and only adopts it if it clearly wins. So to teach BLACKWALL what the Claude version's DAEMON learned, copy the sync code in the Claude version and paste it here on the BLACKWALL computer.</p>
     <div class="bar"><button id="syOut">Save sync file</button><button class="ghost" id="syCopy">Copy sync code</button><label class="btnlike ghost" for="syIn" style="background:transparent;color:var(--cy);border:1px solid var(--cy)">Load sync file</label><input type="file" id="syIn" accept=".json,application/json,text/plain" hidden><span id="syMsg" class="small"></span></div>
@@ -810,7 +817,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.15-1'; // bump on every change: date plus a number
+const APPV='2026.12.15-2'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -1058,7 +1065,7 @@ async function trainerCheck(col){if(!col)return;clearInterval(trHB);clearInterva
 const BW_RULES="rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    // each signed-in person can read and write only their own data\n    match /data/users/{uid}/{doc=**} {\n      allow read, write: if request.auth != null && request.auth.uid == uid;\n    }\n    // shared DAEMON pool: switched off. Nobody can read or write it.\n    match /pool/{doc=**} {\n      allow read, write: if false;\n    }\n    // BLACKWALL: any signed-in app may read its brain; only the owner's account may publish it.\n    // The app's \"Copy Firebase rules\" button (Setup, section 6, on the BLACKWALL computer) fills in the id.\n    match /blackwall/brain {\n      allow read: if true;\n      allow write: if request.auth != null && request.auth.uid == 'OWNER_UID'\n        && request.resource.data.keys().hasOnly(['W', 'kept', 'games', 'at', 'v'])\n        && request.resource.data.W is string && request.resource.data.W.size() < 150000;\n    }\n  }\n}\n";
 document.addEventListener('click',e=>{if(e.target.id!=='bwRules'||!uid)return;const v=BW_RULES.replace('OWNER_UID',uid),m=$('#bwRulesMsg');const fb=()=>{m.textContent='Copy is blocked here: select the text below and copy it.';const ta=$('#bwRulesTxt');if(ta){ta.focus();ta.select()}};if(navigator.clipboard)navigator.clipboard.writeText(v).then(()=>m.textContent='Copied. Paste it into Firebase › Firestore Database › Rules and tap Publish.',fb);else fb()});
 var BW_SEEN=false;const BWON=()=>!!(window.FBCONF&&db&&uid);
-// BLACKWALL publishes its brain to one document that only Marco's account may write (see firestore.rules); any signed-in app may read it
+// BLACKWALL publishes its brain to one document that only Marco's account may write (see firestore.rules); anyone may read it
 async function bwPublish(){if(!BWON()||!isTrainer()||!S.ai||!(S.ai.kept>0)||S.ai.bwPub===S.ai.kept)return;try{const W=poolClean(S.ai.W);if(!W)return;const j=JSON.stringify(W);if(j.length>150000)return;
   await db.collection('blackwall').doc('brain').set({W:j,kept:S.ai.kept|0,games:Math.min(1e12,S.ai.games|0),at:Date.now(),v:1});S.ai.bwPub=S.ai.kept;S.ai.bwErr=0;saveAI()}catch(e){S.ai.bwErr=1}trNote()}
 // where BLACKWALL's brain comes from: Firestore when signed in to the phone app, otherwise blackwall.json
@@ -2780,20 +2787,27 @@ $('#bkLoad').addEventListener('click',()=>{const L=lines($('#bkIn').value);let o
 
 /* ---------- routing ---------- */
 /* four sections, each with its own pages */
-const MORE=[['Bots',[['aitrain',AIN.P],['lab',AIN.D],['gonk',AIN.G],['training','Test decks']]],["DAEMON's styles",[['razor','Aggro'],['bastion','Control'],['glitch','Programs']]],['Decks and data',[['meta','Meta'],['prep','Event prep'],['trade','Value'],['setup','Data, sync, BLACKWALL']]],['Practice',[['puzzles','Puzzles'],['hands','Opening hands']]],['Rules',[['rules','Game rules'],['bans','Ban list']]],['Account',[['account','Account']]]];
+const MORE=[['Bots',[['aitrain',AIN.P],['lab',AIN.D],['gonk',AIN.G],['training','Test decks']]],["DAEMON's styles",[['razor','Aggro'],['bastion','Control'],['glitch','Programs']]],['Decks and data',[['meta','Meta'],['prep','Event prep'],['trade','Value'],['mydata','Your data'],['setup','Owner tools']]],['Practice',[['puzzles','Puzzles'],['hands','Opening hands']]],['Rules',[['rules','Game rules'],['bans','Ban list']]],['Account',[['account','Account']]]];
 const GRP=[['home','Home',[['home','Home']]],['cards','Collection',[['owned','My collection'],['collection','Add cards'],['search','Search']]],['decks','Decks',[['decks','My decks']]],['build','Build',[['build','Best deck'],['editor','Editor']]],
   ['play','Play',[['practice','Play'],['tracker','Tracker'],['matches','Real games'],['stats','Stats']]],['more','More',[['more','More'],...MORE.flatMap(x=>x[1])]]];
 const VIEWS=GRP.flatMap(g=>g[2].map(x=>x[0])),grpOf=v=>GRP.find(g=>g[2].some(x=>x[0]===v)),lastIn={};
 function go(v){if(location.hash.slice(1)!==v)history.pushState(null,'','#'+v);route();scrollTo(0,0)}
-function route(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'home';if(v==='owned')renderOwned();if(v==='build'){bpFill();bpLegsFill()}if(v==='home')renderHome();if(v==='matches')renderMatches();if(v==='practice')pxRender();if(v==='meta')renderMeta();if(v==='search')renderSearch();if(v==='hands')renderHands();if(v==='tracker')renderTracker();if(v==='stats')renderStats();if(v==='prep')renderPrep();if(v==='puzzles')renderPuz();if(v==='trade')renderTrade();document.body.classList.toggle('is-home',v==='home');document.body.classList.toggle('is-play',v==='practice');
+function route(){const h0=location.hash.slice(1),h=OWNER_ONLY.has(h0)&&!isOwner()?'account':h0;const v=VIEWS.includes(h)?h:'home';if(v==='account')try{ownRender()}catch(e){}if(v==='owned')renderOwned();if(v==='build'){bpFill();bpLegsFill()}if(v==='home')renderHome();if(v==='matches')renderMatches();if(v==='practice')pxRender();if(v==='meta')renderMeta();if(v==='search')renderSearch();if(v==='hands')renderHands();if(v==='tracker')renderTracker();if(v==='stats')renderStats();if(v==='prep')renderPrep();if(v==='puzzles')renderPuz();if(v==='trade')renderTrade();document.body.classList.toggle('is-home',v==='home');document.body.classList.toggle('is-play',v==='practice');
   const g=grpOf(v);lastIn[g[0]]=v;
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.g===g[0]));
-  if(g[0]==='more'){const sec=MORE.find(x=>x[1].some(y=>y[0]===v));if(v==='more')renderMore();$('#subnav').hidden=!sec;$('#subnav').innerHTML=sec?`<button class="subt subback" data-v="more" aria-label="Back to More" title="Back to More">‹</button><span class="subsec">${esc(sec[0])}</span>`+sec[1].map(([id,nm])=>`<button class="subt" role="tab" data-v="${id}" aria-selected="${id===v}">${nm}</button>`).join(''):'';subFit();return}
+  if(g[0]==='more'){const sec=MORE.find(x=>x[1].some(y=>y[0]===v));if(v==='more')renderMore();$('#subnav').hidden=!sec;$('#subnav').innerHTML=sec?`<button class="subt subback" data-v="more" aria-label="Back to More" title="Back to More">‹</button><span class="subsec">${esc(sec[0])}</span>`+sec[1].filter(ownVis).map(([id,nm])=>`<button class="subt" role="tab" data-v="${id}" aria-selected="${id===v}">${nm}</button>`).join(''):'';subFit();return}
   $('#subnav').hidden=g[2].length<2;$('#subnav').innerHTML=g[2].map(([id,nm])=>`<button class="subt" role="tab" data-v="${id}" aria-selected="${id===v}">${nm}</button>`).join('');subFit()}
 function subFit(){const n=$('#subnav');if(!n)return;requestAnimationFrame(()=>{const a=n.querySelector('[aria-selected=true]');if(a&&a.offsetLeft-n.offsetLeft+a.offsetWidth>n.clientWidth)n.scrollLeft=a.offsetLeft-n.offsetLeft-40;const f=()=>n.classList.toggle('subfade',n.scrollWidth-n.scrollLeft-n.clientWidth>4);f();n.onscroll=f})}
 function setFoot(){const f=$('#appFoot');if(!f)return;let last=0,lt='';for(const d of (typeof TOURN!=='undefined'?TOURN:[])){const m=String(d.t||d.nm||'').match(/(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (\d{4})/);if(m){const t=Date.parse(m[1]+' '+m[2]+' '+m[3]);if(t>last){last=t;lt=m[1]+' '+m[2]+' '+m[3]}}}
   f.textContent=`Deck Choom ${APPV} · ${Object.keys(S.cards||{}).length} cards · tournament decks up to ${lt||'unknown'}${window.FBCONF?' · phone app':' · Claude version'}`}
-function renderMore(){const b=$('#moreBox');if(!b)return;b.innerHTML=MORE.map(([t,items])=>`<div class="hcard"><h3>${t}</h3><div class="bar" style="flex-wrap:wrap">${items.map(([id,nm])=>`<button class="ghost" data-v2="${id}">${esc(nm)}</button>`).join('')}</div></div>`).join('')}
+// owner tools: a page only Marco sees, unlocked per device with his owner code (only its SHA-256 is stored here).
+// This is a screen gate only; what protects BLACKWALL is the Firestore rules.
+const OWNER_H='79972af79e24e66e0b9d05a3978d683aa44dc982bfcb331b113f68597474811d',isOwner=()=>{try{return localStorage.getItem('dcOwner')==='1'}catch(e){return false}},OWNER_ONLY=new Set(['setup']),ownVis=x=>isOwner()||!OWNER_ONLY.has(x[0]);
+function ownRender(){const o=isOwner(),m=$('#ownMsg');if(m)m.textContent=o?'Owner tools are unlocked on this device (More › Decks and data › Owner tools).':'Owner tools are hidden. If you are the app\'s owner, enter your owner code to show them on this device.';const a=$('#ownIn'),b=$('#ownOut');if(a)a.hidden=o;if(b)b.hidden=!o}
+async function ownTry(c){c=(c||'').trim().toLowerCase();if(!c)return false;try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('deckchoom:'+c));const h=[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('');return h===OWNER_H}catch(e){return false}}
+document.addEventListener('click',async e=>{if(e.target.id==='ownGo'){const ok=await ownTry($('#ownCode').value);if(ok){try{localStorage.setItem('dcOwner','1')}catch(_){}$('#ownCode').value='';ownRender();renderMore()}else{const m=$('#ownMsg');if(m)m.textContent='That code is not right.'}}
+  if(e.target.id==='ownLock'){try{localStorage.removeItem('dcOwner')}catch(_){}ownRender();renderMore();if(location.hash==='#setup')go('account')}});
+function renderMore(){const b=$('#moreBox');if(!b)return;b.innerHTML=MORE.map(([t,items])=>[t,items.filter(ownVis)]).map(([t,items])=>`<div class="hcard"><h3>${t}</h3><div class="bar" style="flex-wrap:wrap">${items.map(([id,nm])=>`<button class="ghost" data-v2="${id}">${esc(nm)}</button>`).join('')}</div></div>`).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-v2]');if(b)go(b.dataset.v2)});
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{const g=GRP.find(x=>x[0]===t.dataset.g);go(g[0]==='more'?'more':lastIn[g[0]]||g[2][0][0])}));
 $('#subnav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)go(b.dataset.v)});
