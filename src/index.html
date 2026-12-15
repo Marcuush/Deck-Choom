@@ -413,7 +413,7 @@ header .bleg{flex-wrap:wrap!important}header #sLeg,header #sLegG{display:flex!im
     <p class="muted">Every card in the game. Tap a card's name anywhere in the app to read its full text. Tap the owned button to see all its printings (Beta, Retail, starter decks, promos and event cards) and add the ones you own. Or pick a set to go through it in collector-number order.</p>
     <div class="scanbox" id="scanBox" hidden><div class="bar"><label class="btnlike" for="scanIn" id="scanCam">Scan cards with your camera</label><input type="file" id="scanIn" accept="image/*" capture="environment" hidden><label class="small" for="scanPick" style="align-self:center;text-decoration:underline;cursor:pointer">or pick photos</label><input type="file" id="scanPick" accept="image/*" multiple hidden><span class="small muted">Lay cards face up, names visible, and snap. Claude reads the names, you check the list, then add them.</span></div><div id="scanRes"></div></div>
     <details class="starterbox" open><summary>Starter decks</summary>
-      <p class="muted small">Own a preconstructed deck? Tap + on Retail or Beta to add all 43 cards in the right printing at once. Beta and Retail have the same cards; only the printing differs.</p>
+      <p class="muted small">Own a preconstructed deck? Tap + on Retail or Beta to add all 43 cards in the right printing at once. Beta and Retail have the same cards; only the printing differs. Demo adds the cards of the Arasaka or Merc demo deck in their demo printing.</p>
       <div id="starters"></div></details>
     <div class="bar">
       <input type="search" id="q" placeholder="Search by name, type, tag or rarity" aria-label="Search cards">
@@ -827,7 +827,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.15-12'; // bump on every change: date plus a number
+const APPV='2026.12.15-13'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -1313,16 +1313,17 @@ $('#fSet').addEventListener('input',()=>{verOpts();renderList()});verOpts();
 
 /* ---------- starter decks ---------- */
 const STARTERS=[
- {name:'Embracing Power',set:'Embracing Power',list:[[1,'Goro Takemura: Hands Unclean'],[1,'Saburo Arasaka: Stubborn Patriarch'],[1,'Yorinobu Arasaka: Embracing Destruction'],[3,'Ruthless Lowlife'],[2,'Swordwise Huscle'],[2,'Chrome Fang'],[2,'Minotaur'],[2,'Goro Takemura: Losing His Way'],[2,'Emergency Atlus'],[2,'Field Operator'],[2,'MaxTac AV'],[3,'Corpo Security'],[3,'Sandevistan'],[3,'Corporate Surveillance'],[3,'Mantis Blades'],[2,'Arasaka Emergency Radioport'],[3,'Satori: Sword of Saburo'],[2,'Industrial Assembly'],[2,'Over the Edge'],[2,'Shattered Memories']]},
- {name:'The Heist',set:'The Heist',list:[[1,'V: Corporate Exile'],[1,'Jackie Welles: Pour One Out For Me'],[1,'Viktor Vektor: Sit Down and Relax'],[2,'Secondhand Bombus'],[2,'Dexter DeShawn: One Last Chance'],[2,'Offduty Malfini'],[2,'T-Bug: Amateur Philosopher'],[2,'Heywood Ripperdoc'],[3,'Kiroshi Optics'],[3,'Mandibular Upgrade'],[3,'Zetatech Faceplate'],[2,"Afterparty at Lizzie's"],[3,'Evelyn Parker: Scheming Siren'],[3,'Delamain Cab'],[2,'Psycho Squad'],[2,'MT0D12 Flathead'],[2,'Tetratronic Rippler'],[2,"Dying Night: V's Pistol"],[3,'Floor It'],[2,'Reboot Optics']]}];
-const SVER=[['Retail','— Retail Starter Deck'],['Beta','— Beta Starter Deck']];
-function starterKeys(d,vi){const setName=d.set+' '+SVER[vi][1];const out=[];
-  for(const [q,n] of d.list){const c=S.cards[keyOf(n)];if(!c)continue;const p=prints(c).find(x=>x.s===setName);out.push([p?p.key:c.k+'|',q])}return out}
+ {name:'Embracing Power',set:'Embracing Power',demo:'Arasaka Demo Deck',list:[[1,'Goro Takemura: Hands Unclean'],[1,'Saburo Arasaka: Stubborn Patriarch'],[1,'Yorinobu Arasaka: Embracing Destruction'],[3,'Ruthless Lowlife'],[2,'Swordwise Huscle'],[2,'Chrome Fang'],[2,'Minotaur'],[2,'Goro Takemura: Losing His Way'],[2,'Emergency Atlus'],[2,'Field Operator'],[2,'MaxTac AV'],[3,'Corpo Security'],[3,'Sandevistan'],[3,'Corporate Surveillance'],[3,'Mantis Blades'],[2,'Arasaka Emergency Radioport'],[3,'Satori: Sword of Saburo'],[2,'Industrial Assembly'],[2,'Over the Edge'],[2,'Shattered Memories']]},
+ {name:'The Heist',set:'The Heist',demo:'Merc Demo Deck',list:[[1,'V: Corporate Exile'],[1,'Jackie Welles: Pour One Out For Me'],[1,'Viktor Vektor: Sit Down and Relax'],[2,'Secondhand Bombus'],[2,'Dexter DeShawn: One Last Chance'],[2,'Offduty Malfini'],[2,'T-Bug: Amateur Philosopher'],[2,'Heywood Ripperdoc'],[3,'Kiroshi Optics'],[3,'Mandibular Upgrade'],[3,'Zetatech Faceplate'],[2,"Afterparty at Lizzie's"],[3,'Evelyn Parker: Scheming Siren'],[3,'Delamain Cab'],[2,'Psycho Squad'],[2,'MT0D12 Flathead'],[2,'Tetratronic Rippler'],[2,"Dying Night: V's Pistol"],[3,'Floor It'],[2,'Reboot Optics']]}];
+// Demo: the Arasaka and Merc demo decks hold some of the starter deck's cards in their own printing; the app adds each one at the starter deck's count
+const SVER=[['Retail','— Retail Starter Deck'],['Beta','— Beta Starter Deck'],['Demo',null]];
+function starterKeys(d,vi){const demo=!SVER[vi][1],setName=demo?d.demo:d.set+' '+SVER[vi][1];const out=[];
+  for(const [q,n] of d.list){const c=S.cards[keyOf(n)];if(!c)continue;const p=prints(c).find(x=>x.s===setName);if(demo&&!p)continue;out.push([p?p.key:c.k+'|',q])}return out}
 function starterCount(d,vi){return Math.min(...starterKeys(d,vi).map(([k,q])=>Math.floor((S.ownP[k]||0)/q)))}
 function renderStarters(){
-  $('#starters').innerHTML=STARTERS.map((d,i)=>`<div class="st"><div><b>${esc(d.name)}</b><div class="meta">3 Legends + 40 cards · <button class="linkish" data-show="${i}">${d.open?'Hide list':'Show list'}</button></div></div>
-    <div class="vers">${SVER.map((v,vi)=>`<div class="ver"><span>${v[0]}</span><div class="qty"><button class="ghost" data-sd="${i}" data-sv="${vi}" data-d="-1" aria-label="Remove one ${esc(d.name)} ${v[0]} deck">−</button><span class="num">${starterCount(d,vi)}</span><button data-sd="${i}" data-sv="${vi}" data-d="1" aria-label="Add one ${esc(d.name)} ${v[0]} deck">+</button></div></div>`).join('')}</div>
-    ${d.open?`<div class="cols small" style="grid-column:1/-1">${d.list.map(([q,n])=>`<div class="dl"><span>${q} × ${esc(n)}</span></div>`).join('')}</div>`:''}</div>`).join('');
+  $('#starters').innerHTML=STARTERS.map((d,i)=>`<div class="st"><div><b>${esc(d.name)}</b><div class="meta">3 Legends + 40 cards${d.demo?` · Demo: the ${esc(d.demo)}, ${starterKeys(d,2).reduce((t,x)=>t+x[1],0)} cards`:''} · <button class="linkish" data-show="${i}">${d.open?'Hide list':'Show list'}</button></div></div>
+    <div class="vers">${SVER.map((v,vi)=>!v[1]&&!d.demo?'':`<div class="ver"><span>${v[0]}</span><div class="qty"><button class="ghost" data-sd="${i}" data-sv="${vi}" data-d="-1" aria-label="Remove one ${esc(d.name)} ${v[0]} deck">−</button><span class="num">${starterCount(d,vi)}</span><button data-sd="${i}" data-sv="${vi}" data-d="1" aria-label="Add one ${esc(d.name)} ${v[0]} deck">+</button></div></div>`).join('')}</div>
+    ${d.open?`<div class="cols small" style="grid-column:1/-1">${d.list.map(([q,n])=>{const c=S.cards[keyOf(n)],dm=d.demo&&c&&prints(c).some(x=>x.s===d.demo);return `<div class="dl"><span>${q} × ${esc(n)}</span>${dm?'<i>in Demo</i>':''}</div>`}).join('')}</div>`:''}</div>`).join('');
 }
 $('#starters').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.show!=null){const d=STARTERS[+b.dataset.show];d.open=!d.open;renderStarters();return}
