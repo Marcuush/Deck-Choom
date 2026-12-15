@@ -2538,7 +2538,7 @@ async function renderBuild(style){
   $('#results').innerHTML=top.map((r,i)=>{const g={},cnt=Array(7).fill(0);r.list.forEach(c=>{(g[c.k]||(g[c.k]={c,q:0})).q++;cnt[bucket(c)]++});const mx=Math.max(1,...cnt);
     const rows=Object.values(g).sort((a,b)=>(a.c.cost??0)-(b.c.cost??0)||a.c.n.localeCompare(b.c.n));
     const fmt=o=>Object.entries(o).map(([n,q])=>q+' '+esc(n)).join(', ');
-    const why=[`Won ${Math.round(r.wt*100)}% of simulated games against the ${TOURN.length} tournament decks, and ${Math.round(r.wr*100)}% against all ${opps} test decks (tournament decks, both starter decks and decks the app designs). 50% means as strong as the average tournament deck. For scale, the Chicago Regional winner scores about 32% here and the strongest lists about 64%.`,
+    const why=[`Won ${Math.round(r.wt*100)}% of simulated games against the ${TOURN.length} tournament decks, and ${Math.round(r.wr*100)}% against all ${opps} test decks (tournament decks, both starter decks and decks the app designs). 50% means as strong as the average tournament deck. For scale, the Chicago Regional winner scores about 33% here and the strongest lists about 66%.`,
       r.src?`Started from a tournament list you can build: ${esc(r.src)}. ${r.cov>=.999?'You own every card in it.':r.cov?`You own ${Math.round(r.cov*100)}% of its cards, and the rest were filled from your collection.`:''}`:'',
       Object.keys(r.added).length?`Swaps that won more in simulated games: added ${fmt(r.added)}; cut ${fmt(r.cut)}.`:'Simulations found no swap that beat the first draft.',
       `RAM by color: ${Object.entries(r.ram).map(([c,v])=>c+' '+v).join(', ')}.`,
@@ -2563,7 +2563,9 @@ function askStyle(){const last=localStorage.getItem('dcStyle')||'best';
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-style]');if(!t)return;const st=t.dataset.style;localStorage.setItem('dcStyle',st);$('#cardPop').hidden=true;renderBuild(st)});
 $('#go').addEventListener('click',()=>{if(busy)return;askStyle()});
 
-const TOURN=(()=>{try{return JSON.parse(document.getElementById('tourndata').textContent)}catch(e){return []}})();
+// Test pool: only strong finishes. Top 4 at any event, plus the whole top 8 of a Regional (thousands of players). 5th to 8th at a store event, unplaced lists and community decks stay out.
+const tournStrong=t=>{if(/Regional/i.test(t.t))return true;const m=/· (\d+)(st|nd|rd|th)\b/.exec(t.t);return !!m&&+m[1]<=4};
+const TOURN_ALL=(()=>{try{return JSON.parse(document.getElementById('tourndata').textContent)}catch(e){return []}})(),TOURN=TOURN_ALL.filter(tournStrong);
 function tournOpps(){return TOURN.map(t=>{const L=t.L.map(k=>S.cards[k]).filter(Boolean),list=[];for(const k in t.m){const c=S.cards[k];if(c)for(let i=0;i<t.m[k];i++)list.push(c)}const side=[];for(const k in (t.s||{})){const c=S.cards[k];if(c&&c.type!=='Legend')for(let i=0;i<t.s[k];i++)side.push(c)}return {L,list,side,t:t.t}}).filter(d=>d.L.length===3&&d.list.length>=40)}
 let GC=null,GN=-1;
 function gauntlet(){const gk=S.meta.length+'|'+(S.tdecks||[]).map(x=>x.name+(x.on!==false)).join();if(GC&&GN===gk)return GC;const M=metaStats(),all={};Object.values(S.cards).forEach(c=>all[c.k]=c.type==='Legend'?1:3);const opps=[...tournOpps(),...starterOpps()],seen=new Set(opps.map(o=>o.L.map(l=>l.k).sort().join()));let extra=0;
