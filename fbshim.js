@@ -14,7 +14,7 @@
       return {auth,fs,user}})().catch(()=>null);
     return ready}
   const T=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
-  window.claude={use:async k=>{const F=await T(boot(),5000);if(!F)return null;
+  window.claude={use:async k=>{const F=await T(boot(),25000);if(!F)return null;
     if(k==='user')return {id:async()=>F.user?F.user.uid:null,profiles:async ids=>{const o={};for(const i of ids)if(F.user&&i===F.user.uid)o[i]={name:F.user.displayName||F.user.email||''};return o}};
     if(k==='db')return F.user?{collection:p=>F.fs.collection(p)}:null;
     return null}};
@@ -35,7 +35,7 @@
     d.querySelector('[data-rs]').onclick=()=>F.auth.sendPasswordResetEmail(em.value.trim()).then(()=>{m.textContent='Reset email sent.'},err);
     d.querySelector('[data-x]').onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d)}
   addEventListener('DOMContentLoaded',async()=>{if(!C||!C.apiKey)return;const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
-    const F=await T(boot(),5000);const host=document.querySelector('#fbHost')||document.querySelector('.brand');if(!host)return;const chip=document.createElement('div');chip.className='fbchip';host.appendChild(chip);
+    const host=document.querySelector('#fbHost')||document.querySelector('.brand');if(!host)return;const chip=document.createElement('div');chip.className='fbchip';host.appendChild(chip);chip.innerHTML='<button disabled>Connecting to your account…</button>';const F=await T(boot(),25000);
     if(!F){chip.innerHTML='<button disabled>Offline: sign-in unavailable</button>';return}
     if(F.user){chip.innerHTML='<button data-o>Sign out</button>';chip.querySelector('[data-o]').onclick=()=>F.auth.signOut().then(()=>location.reload())}
     else{chip.innerHTML='<button data-s>Sign in to sync</button>';chip.querySelector('[data-s]').onclick=()=>dlg(F);if(window.__fbErr){dlg(F);const e=window.__fbErr;window.__fbErr=null;setTimeout(()=>{const x=document.querySelector('.fbmsg');if(x)x.textContent='Google sign-in failed: '+((e&&e.code)||(e&&e.message)||'unknown error')},0)}}});

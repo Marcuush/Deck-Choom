@@ -817,7 +817,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.15-2'; // bump on every change: date plus a number
+const APPV='2026.12.15-3'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -1019,7 +1019,7 @@ let autoDone=false;function autoOn(){try{return localStorage.getItem('dcAuto')!=
 function autoStart(){if(autoDone||TRAINER_OTHER||(!autoOn()&&!isTrainer()))return;autoDone=true;setTimeout(()=>{if(!TR.on)trainLoop();setTimeout(()=>{if(!LAB.on)labLoop();setTimeout(()=>{if(!GK.on)gonkLoop()},800)},800)},1500)}
 function autoHtml(){return `<label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" class="autoChk" ${autoOn()?'checked':''}> Train automatically when the app opens</label>`}
 document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('autoChk')){try{localStorage.setItem('dcAuto',e.target.checked?'1':'0')}catch(_){}document.querySelectorAll('.autoChk').forEach(c=>c.checked=e.target.checked)}});
-function acct(state){if(state==='local')autoStart();const a=$('#acct');if(!a)return;const nm=who?'Signed in as '+who:'Signed in with your Claude account';
+function acct(state){if(state==='local')autoStart();setTimeout(()=>{const a=$('#acct');if(a)document.querySelectorAll('.hacct').forEach(h=>h.innerHTML=a.innerHTML)},0);const a=$('#acct');if(!a)return;if(state==='wait'){a.innerHTML='<span class="dotno"></span>Still connecting to your account… (a slow connection can take a while)';return}const nm=who?'Signed in as '+who:'Signed in with your Claude account';
   a.innerHTML=state==='local'?'<span class="dotno"></span>Not jacked in, choom: your cards only live in this browser.'
     :`<span class="dotok"></span>${esc(nm)} · ${state==='saving'?'uploading to the Net…':state==='error'?'couldn\'t save, will retry on your next change':'all saved to your account. Preem.'}`}
 function save(){syncOwn();try{histTrack()}catch(e){}saveLocal();try{stats()}catch(e){}clearTimeout(timer);if(db&&uid)acct('saving');timer=setTimeout(()=>{if(!db||!uid)return;const col=db.collection('data/users/'+uid);
@@ -1028,7 +1028,7 @@ try{const l=JSON.parse(localStorage.getItem('cpdo')||'null');if(l){S.cards=l.car
 const PR=(()=>{try{return JSON.parse(document.getElementById('printdata').textContent)}catch(e){return {}}})();
 function builtin(){try{for(const o of JSON.parse(document.getElementById('carddata').textContent)){const c=norm(o);if(c&&!S.cards[c.k])S.cards[c.k]=c}}catch(e){}}
 builtin();syncOwn();
-const noAcct=setTimeout(()=>{if(!uid)acct('local')},12000);
+const noAcct=setTimeout(()=>{if(!uid)acct(window.FBCONF?'wait':'local')},12000);
 (async()=>{try{db=await claude.use('db');const u=await claude.use('user');if(!db||!u){acct('local');return}uid=await u.id();if(!uid){acct('local');return}
   try{const ps=await u.profiles([uid]);who=ps?.[uid]?.name||''}catch(e){}acct('saved');
   const col=db.collection('data/users/'+uid);
