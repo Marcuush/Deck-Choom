@@ -17,5 +17,15 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['W', 'kept', 'games', 'at', 'v'])
         && request.resource.data.W is string && request.resource.data.W.size() < 150000;
     }
+    // visitor counter: any app may add its own random device id (nothing personal); only the owner's account may read the counts.
+    match /visits/{vid} {
+      allow read: if request.auth != null && request.auth.uid == 'OWNER_UID';
+      allow create, update: if vid.size() >= 8 && vid.size() <= 40
+        && request.resource.data.keys().hasOnly(['first', 'last', 'n', 'acct'])
+        && request.resource.data.first is int && request.resource.data.last is int
+        && request.resource.data.n is int && request.resource.data.acct is bool
+        && request.resource.data.last <= request.time.toMillis() + 600000;
+      allow delete: if false;
+    }
   }
 }
