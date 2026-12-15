@@ -18,6 +18,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
+    # after the 2-hourly job, deploy only if it succeeded
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -25,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: main  # newest main: the 2-hourly job commits fresh card links after it starts
       - name: Write firebase-config.js from the secret
         env:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}

@@ -17,16 +17,26 @@ DEFAULTS = {  # not secret: they only name the Firebase project
     'FIREBASE_APP_ID': '1:828151472271:web:6153e91694d35e487990fa',
 }
 
+def _clean(v):
+    v = v.strip()
+    if v[:1] in '"\'' and v[-1:] == v[:1] and len(v) > 1:
+        return v[1:-1]
+    return v.split(' #', 1)[0].split('\t#', 1)[0].strip()  # drop an inline "# comment"
+
 def load_env(path=os.path.join(ROOT, '.env')):
     vals = dict(DEFAULTS)
     if os.path.exists(path):
-        for line in open(path, encoding='utf-8'):
+        for line in open(path, encoding='utf-8-sig'):  # -sig: ignore a byte-order mark
             line = line.strip()
             if not line or line.startswith('#') or '=' not in line: continue
             k, v = line.split('=', 1)
-            vals[k.strip()] = v.strip().strip('"').strip("'")
+            k = k.strip()
+            if k.startswith('export '): k = k[7:].strip()
+            v = _clean(v)
+            if v: vals[k] = v  # a blank value keeps the default
     for k in list(vals) + ['FIREBASE_API_KEY']:
-        if os.environ.get(k): vals[k] = os.environ[k]
+        v = os.environ.get(k, '').strip()
+        if v: vals[k] = v
     return vals
 
 def write(out=ROOT):
