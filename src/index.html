@@ -827,7 +827,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.15-8'; // bump on every change: date plus a number
+const APPV='2026.12.15-9'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -2465,7 +2465,17 @@ async function optimize(style,onProg){
   const opps=gauntlet();
   // quick by default (about 4 starting decks, 50 swaps each, 300 games per test); Thorough is the old, much longer search
   const deep=!!$('#bpDeep')?.checked,NST=deep?8:4;
-  const starts=style&&style!=='best'?mine.res.slice(0,16).map((x,i)=>({x,v:styleScore(x.list,style)*2-i/16})).sort((a,b)=>b.v-a.v).slice(0,NST).map(o=>o.x):mine.res.slice(0,NST),G=deep?Math.max(480,opps.length*6):300,STEPS=deep?120:50,MISS=deep?30:15,TH=deep?.006:.01;
+  // proven starting points: tournament lists you can build (at least 70% of the cards), with the missing cards filled
+  // from the app's own draft for the same Legends; the best few after a short test join the drafted decks as starting decks
+  const bySig=new Map(mine.res.map(x=>[x.L.map(l=>l.k).sort().join(),x])),seen=new Set(),adapt=[];
+  for(const t of tournOpps()){const sig=t.L.map(l=>l.k).sort().join(),base=bySig.get(sig);if(!base)continue;const need={};t.list.forEach(c=>need[c.k]=(need[c.k]||0)+1);
+    const list=[],cnt={};let have=0;for(const k in need){const q=Math.min(need[k],S.own[k]|0);have+=q;for(let i=0;i<q;i++)list.push(S.cards[k]);if(q)cnt[k]=q}
+    const cov=have/t.list.length;if(cov<.7)continue;for(const c of base.list){if(list.length>=40)break;if((cnt[c.k]||0)<Math.min(3,S.own[c.k]|0)){list.push(c);cnt[c.k]=(cnt[c.k]||0)+1}}
+    const key=sig+'|'+list.map(c=>c.k).sort().join();if(list.length<40||seen.has(key))continue;seen.add(key);adapt.push({...base,list,cov,src:t.t})}
+  adapt.sort((a,b)=>b.cov-a.cov);const AC=adapt.slice(0,deep?16:8);
+  if(AC.length){onProg(0,`Checking ${AC.length} tournament list${AC.length===1?'':'s'} you can build…`);for(const a of AC)a.pre=await wrB({L:a.L,list:a.list},opps,deep?400:200,7);AC.sort((a,b)=>b.pre-a.pre)}
+  const NA=Math.min(AC.length,deep?4:2);
+  const starts=style&&style!=='best'?mine.res.slice(0,16).map((x,i)=>({x,v:styleScore(x.list,style)*2-i/16})).sort((a,b)=>b.v-a.v).slice(0,NST-NA).map(o=>o.x).concat(AC.slice(0,NA)):mine.res.slice(0,NST-NA).concat(AC.slice(0,NA)),G=deep?Math.max(480,opps.length*6):300,STEPS=deep?120:50,MISS=deep?30:15,TH=deep?.006:.01;
   const out=[];let done=0,fin=0;const total=starts.length*(STEPS+4),NS=starts.length;onProg(0,`Testing ${NS} starting deck${NS===1?'':'s'} against ${opps.length} test decks…`);
   // the starting decks improve independently, so they all run at once on the worker threads (same games and results as one by one, just faster)
   const one=async s=>{
@@ -2528,8 +2538,9 @@ async function renderBuild(style){
   $('#results').innerHTML=top.map((r,i)=>{const g={},cnt=Array(7).fill(0);r.list.forEach(c=>{(g[c.k]||(g[c.k]={c,q:0})).q++;cnt[bucket(c)]++});const mx=Math.max(1,...cnt);
     const rows=Object.values(g).sort((a,b)=>(a.c.cost??0)-(b.c.cost??0)||a.c.n.localeCompare(b.c.n));
     const fmt=o=>Object.entries(o).map(([n,q])=>q+' '+esc(n)).join(', ');
-    const why=[`Won ${Math.round(r.wt*100)}% of simulated games against the ${TOURN.length} tournament decks, and ${Math.round(r.wr*100)}% against all ${opps} test decks (tournament decks, both starter decks and decks the app designs).`,
-      Object.keys(r.added).length?`Simulations improved the first draft from ${Math.round(r.first*100)}%: added ${fmt(r.added)}; cut ${fmt(r.cut)}.`:'Simulations found no swap that beat the first draft.',
+    const why=[`Won ${Math.round(r.wt*100)}% of simulated games against the ${TOURN.length} tournament decks, and ${Math.round(r.wr*100)}% against all ${opps} test decks (tournament decks, both starter decks and decks the app designs). 50% means as strong as the average tournament deck. For scale, the Chicago Regional winner scores about 32% here and the strongest lists about 64%.`,
+      r.src?`Started from a tournament list you can build: ${esc(r.src)}. ${r.cov>=.999?'You own every card in it.':r.cov?`You own ${Math.round(r.cov*100)}% of its cards, and the rest were filled from your collection.`:''}`:'',
+      Object.keys(r.added).length?`Swaps that won more in simulated games: added ${fmt(r.added)}; cut ${fmt(r.cut)}.`:'Simulations found no swap that beat the first draft.',
       `RAM by color: ${Object.entries(r.ram).map(([c,v])=>c+' '+v).join(', ')}.`,
       r.syn?`${r.syn} cards share a tag with your Legends' abilities.`:'',
       R.BP&&R.BP.focus.length?(()=>{const n=r.list.filter(c=>focusHit(c,R.BP.focus)).length;return n>=R.BP.min?`<span class="ok">${n} cards match your focus.</span>`:`<span class="err">Only ${n} of your cards match your focus (you asked for ${R.BP.min}), so it used all it could.</span>`})():'',
@@ -2544,7 +2555,7 @@ async function renderBuild(style){
     ${sideHtml(r.side,false)}<div class="bar"><button data-save="${i}">Save to My decks</button><button class="ghost" data-copy="${i}">Export</button></div></article>`}).join('')
     +`<p class="muted small">How the simulator works: it plays full games by the official turn rules (drawing, selling for Eddies, calling Legends, Go Solo, Lag, fights and stealing Gigs, 7 Gigs to win). It also plays the cards' abilities: removal and stun Programs, Blockers, Gear bonuses, Legend abilities like Adam Smasher's Go Solo kill or River Ward's free Gear, and similar effects. It tracks Gig dice values and Street Cred, so cards like Over the Edge, Minotaur and Trust No One work as printed. Its play choices (selling, calling, attacking, blocking) are tuned by self-play (see Test decks), keeping each change only when the new AI beats the old one. It never sees the rival's hand or deck order, and automatic rule checks confirm it follows the turn rules. It checks itself against real results: top tournament decks beat random decks about 80% of the time in it. It still plays a simple, greedy strategy, so use the win rates to compare decks, not as exact odds.</p>`
     +(wants.length?`<h3>Cards worth getting</h3><p class="muted">Common in the posted decklists you added, and you don't own them yet.</p><div class="cols">${wants.map(([k,p])=>`<div class="dl"><span>${esc(S.cards[k].n)}</span><i>in ${Math.round(p*100)}% of lists</i></div>`).join('')}</div>`:'');
-  $('#results').onclick=e=>{const sv=e.target.closest('[data-save]');if(sv){const r=top[+sv.dataset.save],list={};r.list.forEach(c=>list[c.k]=(list[c.k]||0)+1);addDeck(r.L.map(l=>l.base).join(' / '),'Built by the optimizer',r.L.map(l=>l.k),list);S.decks[0].wr=r.wr;S.decks[0].wt=r.wt;S.decks[0].side=sideMap(r.side);save();renderDecks();sv.textContent='Saved. Nova.';sv.disabled=true;return}const b=e.target.closest('[data-copy]');if(!b)return;showExport(top[+b.dataset.copy])};
+  $('#results').onclick=e=>{const sv=e.target.closest('[data-save]');if(sv){const r=top[+sv.dataset.save],list={};r.list.forEach(c=>list[c.k]=(list[c.k]||0)+1);addDeck(r.L.map(l=>l.base).join(' / '),r.src?'Built by the optimizer from '+r.src:'Built by the optimizer',r.L.map(l=>l.k),list);S.decks[0].wr=r.wr;S.decks[0].wt=r.wt;S.decks[0].side=sideMap(r.side);save();renderDecks();sv.textContent='Saved. Nova.';sv.disabled=true;return}const b=e.target.closest('[data-copy]');if(!b)return;showExport(top[+b.dataset.copy])};
 }
 function askStyle(){const last=localStorage.getItem('dcStyle')||'best';
   $('#cpBody').innerHTML=`<h3 id="cpName" style="margin-top:0">What playstyle do you want?</h3><p class="small muted">The builder still tests every deck in simulated games. The style steers which cards it keeps, so it may trade a little win rate for the style you pick.</p><div class="bar" style="flex-direction:column;align-items:stretch">${STYLES.map(([k,n,d])=>`<button class="${k===last?'':'ghost'}" data-style="${k}" style="text-align:left;white-space:normal"><b>${esc(n)}</b><br><span class="small">${esc(d)}</span></button>`).join('')}</div>`;
