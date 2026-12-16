@@ -827,7 +827,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.15-13'; // bump on every change: date plus a number
+const APPV='2026.12.16-1'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -1979,8 +1979,10 @@ function match(a,b,seed,aFirst,Wa,Wb,uA,uB){const r=rng(seed);let wa=0,wb=0,firs
   for(let g=0;g<3&&wa<2&&wb<2;g++){const v=game(A,B,(r()*1e9)|0,first,Wa,Wb);if(v===1){wa++;first=false}else if(v===0){wb++;first=true}
     if(g===2)break;if(A===a&&(uA===1||(uA!==0&&v===0&&(Wa||WD).sideL)))A=sideSwap(a);if(B===b&&(uB===1||(uB!==0&&v===1&&(Wb||WD).sideL)))B=sideSwap(b)}
   return wa>wb?1:wb>wa?0:.5}
-function duelSync(D,Wc,Wb,N,seed,ctl,mu){const A=mu?D.filter(d=>archOfDeck(d)===mu):ctl?D.filter(isCtrl):D,B=mu?A:D,r=rng(seed);let t=0;
-  for(let i=0;i<N;i++){const x=A[r()*A.length|0],y=B[r()*B.length|0],s=(r()*1e9)|0,f=i%2===0;t+=match(x,y,s,f,Wc,Wb)+(1-match(x,y,s,f,Wb,Wc))}return t}
+// DSQ: sum of squared pair scores from the last duelSync, so the sequential test can measure how noisy the results are
+let DSQ=0;
+function duelSync(D,Wc,Wb,N,seed,ctl,mu){const A=mu?D.filter(d=>archOfDeck(d)===mu):ctl?D.filter(isCtrl):D,B=mu?A:D,r=rng(seed);let t=0;DSQ=0;
+  for(let i=0;i<N;i++){const x=A[r()*A.length|0],y=B[r()*B.length|0],s=(r()*1e9)|0,f=i%2===0;const v=match(x,y,s,f,Wc,Wb)+(1-match(x,y,s,f,Wb,Wc));t+=v;DSQ+=v*v}return t}
 // side-deck test games: the same opponent, seed and seat with the main deck and with the sided deck
 function sidePart(main,alt,O,T){const per=O.map(()=>[0,0]);for(const [j,s,f] of T){per[j][0]+=game(main,O[j],s,f);per[j][1]+=game(alt,O[j],s,f)}return per}
 function wrPartW(d,O,i0,n,seed,Wa){let w=0;for(let i=i0;i<i0+n;i++)w+=game(d,O[i%O.length],seed+i*7919,i%2===0,Wa);return w}
@@ -1991,7 +1993,7 @@ function scoreSync(O,a,b,N,seed){const r=rng(seed);let d=0,w=0,d2=0;for(let i=0;
 const SIMSRC=(()=>{try{const a='/*SIM-'+'BEGIN*/',z='/*SIM-'+'END*/';const t=[...document.scripts].map(s=>s.textContent).find(x=>x.includes(a)&&x.includes(z));return t?t.slice(t.indexOf(a),t.indexOf(z)):null}catch(e){return null}})();
 const WSRC=SIMSRC&&`const sellable=c=>c.sell??(c.type!=='Unit');\n${SIMSRC}\nlet POOL=[];onmessage=e=>{const m=e.data;try{if(m.wd)WD=m.wd;if(m.la)LEGARCH=m.la;let out;
  if(m.op==='ping')out=1;else if(m.op==='cp'){CARDPOOL=m.cp;out=1}else if(m.op==='pool'){POOL=m.pool;out=1}
- else if(m.op==='duel'){DBG=m.chk?{turns:0,money:0,calls:0,sell:0,gigs:0,dice:0,solo:0}:null;out={t:duelSync(POOL,m.Wc,m.Wb,m.N,m.seed,m.ctl,m.mu),chk:DBG};DBG=null}
+ else if(m.op==='duel'){DBG=m.chk?{turns:0,money:0,calls:0,sell:0,gigs:0,dice:0,solo:0}:null;out={t:duelSync(POOL,m.Wc,m.Wb,m.N,m.seed,m.ctl,m.mu),q:DSQ,chk:DBG};DBG=null}
  else if(m.op==='feat')out=featSync(POOL,m.W,m.N,m.seed);else if(m.op==='teach')out=teachSync(POOL,m.W,m.N,m.seed);else if(m.op==='score')out=scoreSync(m.O,m.a,m.b,m.N,m.seed);else if(m.op==='wr')out=m.Wa?wrPartW(m.d,m.O,m.i0,m.N,m.seed,m.Wa):wrPart(m.d,m.O,m.i0,m.N,m.seed);else if(m.op==='side')out=sidePart(m.main,m.alt,m.O,m.T);
  postMessage({id:m.id,out})}catch(err){postMessage({id:m.id,err:String(err&&err.message||err)})}}`;
 function mkSim(){const X={w:null,ok:false,q:{},n:0,pv:-1};
@@ -2045,10 +2047,19 @@ function trainPool(){const all={};Object.values(S.cards).forEach(c=>all[c.k]=c.t
   const sd=seedDecks(all,{pop:{},n:0,curve:null}).res.filter(x=>x.list.length>=40),R=rng(77);for(let i=0;i<8&&sd.length;i++){const x=sd[R()*sd.length|0];D.push({L:x.L,list:x.list})}D.push(...fieldOpps());for(const x of [S.lab,S.gonk]){const d=teamDeck(x);if(d)D.push(d)}D.push(...pxOpps());for(const x of ((S.practice&&S.practice.decks)||[])){const d=teamDeck(x);for(let i=0;d&&i<Math.min(3,x.beat||0);i++)D.push(d)}return D}
 function teamSync(){if(TR.pool){TR.pool=trainPool();TR.pv++}}
 // Same decks, same shuffles, both seats: only the quality of play differs
-async function duel(Wc,Wb,N,seed,ctl,mu){const C=[];for(let i=0;i<N;i+=150)C.push({n:Math.min(150,N-i),seed:(seed+i*7)|0});const chk=!!DBG;
-  const r=await runChunks('P',C,c=>({op:'duel',Wc,Wb,N:c.n,seed:c.seed,ctl,mu,wd:WD,la:LEGARCH,chk}),c=>({t:duelSync(TR.pool,Wc,Wb,c.n,c.seed,ctl,mu)}),()=>!TR.on,
+async function duelRaw(Wc,Wb,N,seed,ctl,mu){const C=[];for(let i=0;i<N;i+=150)C.push({n:Math.min(150,N-i),seed:(seed+i*7)|0});const chk=!!DBG;
+  const r=await runChunks('P',C,c=>({op:'duel',Wc,Wb,N:c.n,seed:c.seed,ctl,mu,wd:WD,la:LEGARCH,chk}),c=>{const t=duelSync(TR.pool,Wc,Wb,c.n,c.seed,ctl,mu);return {t,q:DSQ}},()=>!TR.on,
     async X=>{if(X.pv!==TR.pv){const x=await X.call({op:'pool',pool:TR.pool});if(x.err)X.ok=false;else X.pv=TR.pv}});
-  if(!r)return -1;let t=0;for(const x of r){t+=x.t;if(DBG&&x.chk)for(const k in x.chk)DBG[k]=(DBG[k]||0)+x.chk[k]}return t/(2*N)}
+  if(!r)return null;let t=0,q=0;for(const x of r){t+=x.t;q+=x.q||0;if(DBG&&x.chk)for(const k in x.chk)DBG[k]=(DBG[k]||0)+x.chk[k]}return {n:N,t,q}}
+async function duel(Wc,Wb,N,seed,ctl,mu){const x=await duelRaw(Wc,Wb,N,seed,ctl,mu);return x?x.t/(2*N):-1}
+/* Sequential test (SPRT): play batches of paired matches and stop as soon as the result is clear either way, counting every game played.
+   H0: the change is no better (50%). H1: it wins 50% + d. a: chance of keeping a change that is no better; b: chance of missing one that is d better.
+   Returns {s: share won, n: paired matches, ok: passed} or null if training was stopped. */
+const SPRT={d:.01,a:.02,b:.1,max:4000};
+function sprtLLR(n,t,q,d){if(!n)return 0;const m=t/n,v=Math.max(.005,q/n-m*m);return d/v*(t-n*(.5+d/2))}
+async function duelSeq(Wc,Wb,seed,ctl,mu,o){o={...SPRT,...o};const lo=Math.log(o.b/(1-o.a)),hi=Math.log((1-o.b)/o.a),bs=150*Math.max(2,(SIMW.P||[]).filter(x=>x.ok).length);let n=0,t=0,q=0,llr=0,i=0;
+  while(n<o.max){const x=await duelRaw(Wc,Wb,Math.min(bs,o.max-n),(seed+(i++)*100003)|0,ctl,mu);if(!x)return null;n+=x.n;t+=x.t/2;q+=x.q/4;llr=sprtLLR(n,t,q,o.d);if(llr>=hi||llr<=lo)break}
+  return {s:n?t/n:.5,n,ok:llr>=hi,llr}}
 // re-learn the evaluator net from fresh positions: a few passes of gradient descent starting from the current net
 function mlpFit(rows,w0,ep,seed){const r=rng(seed),P={W1:w0.W1.map(a=>a.slice()),b1:w0.b1.slice(),w2:w0.w2.slice(),b2:w0.b2},d=P.W1.length,H=P.b1.length;
   const z0=()=>({W1:P.W1.map(a=>a.map(()=>0)),b1:P.b1.map(()=>0),w2:P.w2.map(()=>0),b2:0}),M=z0(),V=z0();let t=0;const idx=rows.map((_,i)=>i),lr=1e-3;
@@ -2111,32 +2122,44 @@ async function trainLoop(){if(TR.on)return;TR.on=true;TR.pool=TR.pool||trainPool
       const got=await runChunks('P',C2,c=>({op:'teach',W:W3,N:c.n,seed:c.seed,wd:WD,la:LEGARCH}),c=>teachSync(TR.pool,W3,c.n,c.seed),()=>!TR.on,async X=>{if(X.pv!==TR.pv){const x=await X.call({op:'pool',pool:TR.pool});if(x.err)X.ok=false;else X.pv=TR.pv}});
       if(!got)break;for(const g of got)TR.teach.push(...g);TR.teach=TR.teach.slice(-900);S.ai.tn=(S.ai.tn||0)+got.reduce((a,g)=>a+g.length,0);S.ai.agree=agree(cur,TR.teach);renderTrain();continue}
     // every 40 rounds: re-learn the board evaluator from the bot's own recent games, and keep it only if the bot then wins more
-    if(rnd%40===20&&cur.ev){const nx=await evRefresh(cur,seed);if(!TR.on)break;if(nx){const C={...cur,EV:nx.ev};const s1=await duel(C,cur,1200,seed+5);let s2=0,ok=false;if(s1>.505){s2=await duel(C,cur,2400,seed+6);ok=s2>.505}if(s1<0||s2<0)break;
-      S.ai.tried++;S.ai.evT=(S.ai.evT||0)+1;if(ok){let vb=await duel(C,W0,2000,4242);if(vb<0)break;if(vb>=(S.ai.vsBase??.5)-.003){S.ai.W=C;S.ai.kept++;S.ai.evK=(S.ai.evK||0)+1;S.ai.vsBase=vb;applyAI();
+    if(rnd%40===20&&cur.ev){const nx=await evRefresh(cur,seed);if(!TR.on)break;if(nx){const C={...cur,EV:nx.ev};const sq=await duelSeq(C,cur,seed+5);if(!sq)break;const s2=sq.s,ok=sq.ok;
+      S.ai.tried++;S.ai.games+=Math.round(sq.n*4.8);S.ai.evT=(S.ai.evT||0)+1;if(ok){let vb=await duel(C,W0,2000,4242);if(vb<0)break;if(vb>=(S.ai.vsBase??.5)-.003){S.ai.W=C;S.ai.kept++;S.ai.evK=(S.ai.evK||0)+1;S.ai.vsBase=vb;applyAI();
         S.ai.last={t:Date.now(),txt:`Re-learned how it judges a board from ${nx.n.toLocaleString()} positions of its own games. Beat the old version in ${Math.round(s2*1000)/10}% of games.`};
         S.ai.log=[`${new Date().toLocaleString()}: re-learned its board evaluator from ${nx.n.toLocaleString()} positions; beat the previous AI ${Math.round(s2*1000)/10}% of games`,...(S.ai.log||[])].slice(0,12)}}
       saveAI();renderTrain()}continue}
-    // a third of the rounds tune the separate settings used when the AI plays a control deck
-    // a quarter of the rounds tune a play style for one kind of rival (control, Gear, or midrange and aggro); another quarter tune control-deck settings
-    const rr=R(),mus=Object.keys(ARCHN).filter(k=>TR.pool.filter(d=>archOfDeck(d)===k).length>=3),mu=rr<.25&&mus.length?mus[R()*mus.length|0]:null,ctl=!mu&&rr<.5;
+    // a quarter of the rounds tune a play style for one kind of rival (control, Gear, or midrange and aggro); another quarter tune control-deck settings.
+    // After a joint nudge of the value weights loses, the next round tries the opposite nudge in the same place (if one way is worse, the other way is often better).
+    const NU=S.ai.nudge;delete S.ai.nudge;
+    const rr=R(),mus=Object.keys(ARCHN).filter(k=>TR.pool.filter(d=>archOfDeck(d)===k).length>=3),mu=NU?NU.mu:rr<.25&&mus.length?mus[R()*mus.length|0]:null,ctl=NU?!!NU.ctl:!mu&&rr<.5;
     const C={...cur,C:{...(cur.C||{})},M:{...(cur.M||{})}};if(mu)C.M[mu]={...(C.M[mu]||{})};
-    const base=mu?{...cur,...(C.M[mu])}:ctl?{...cur,...C.C}:{...cur},T0=base,tgt=mu?C.M[mu]:ctl?C.C:C;const n=R()<.3?2:1;const ch=[];
-    const pre=mu?`against ${ARCHN[mu]} decks, `:ctl?'for control decks, ':'';
-    for(let j=0;j<n;j++){const k=keys[R()*keys.length|0];if(WCONT.includes(k)&&R()<.5){const v=Math.round(Math.max(0,T0[k]||.1)*(.75+R()*.5)*100)/100;tgt[k]=v===T0[k]?Math.round((v+.05)*100)/100:v}else{const o=WSP[k].filter(v=>v!==T0[k]);tgt[k]=o[R()*o.length|0]}ch.push(k)}
+    const base=mu?{...cur,...(C.M[mu])}:ctl?{...cur,...C.C}:{...cur},T0=base,tgt=mu?C.M[mu]:ctl?C.C:C;const ch=[];
+    const pre=mu?`against ${ARCHN[mu]} decks, `:ctl?'for control decks, ':'';const scope=mu?'m:'+mu:ctl?'c':'b';
+    const ks=S.ai.ks=S.ai.ks||{},tabu=S.ai.tabu=S.ai.tabu||{};
+    // what to try: settings whose past tests came closer to winning are picked more often, and a change that already failed here is not retried until 3 more upgrades are kept
+    const kw=k=>{const x=ks[k]||[0,0];return Math.max(.25,Math.min(3,1+25*((x[1]+2.5)/(x[0]+5)-.5)))};
+    const tsig=(k,v)=>scope+'|'+k+'|'+T0[k]+'>'+v,fresh=sig=>!(sig in tabu)||(S.ai.kept|0)-tabu[sig]>=3;
+    let dir=null,mirror=false;
+    if(NU&&NU.dir){dir={};for(const k in NU.dir)dir[k]=-NU.dir[k];mirror=true}else if(R()<Math.min(.35,.12*kw('*nudge'))){dir={};for(const k of WCONT)dir[k]=R()<.5?-1:1}
+    if(dir){for(const k of WCONT){const b0=Math.max(.05,T0[k]??.1);tgt[k]=Math.round(b0*(1+.08*dir[k])*100)/100}}
+    else{const n=R()<.3?2:1;for(let j=0,tries=0;j<n&&tries<30;tries++){let x=R()*keys.reduce((a,k)=>a+kw(k),0),k=keys[0];for(const y of keys){x-=kw(y);if(x<0){k=y;break}}if(ch.includes(k))continue;
+      if(WCONT.includes(k)&&R()<.5){const v=Math.round(Math.max(0,T0[k]||.1)*(.75+R()*.5)*100)/100;tgt[k]=v===T0[k]?Math.round((v+.05)*100)/100:v}
+      else{const o=WSP[k].filter(v=>v!==T0[k]&&fresh(tsig(k,v)));if(!o.length)continue;tgt[k]=o[R()*o.length|0]}ch.push(k);j++}
+      if(!ch.length){await tick();continue}}
+    const what=dir?`${pre}nudged all ${WCONT.length} card value weights together${mirror?' (the opposite way to the last try)':''}`:pre+ch.map(k=>WNAME[k]+' '+base[k]+' → '+tgt[k]).join(', ');
     const chk={turns:0,money:0,calls:0,sell:0,gigs:0,dice:0,solo:0};DBG=chk;
-    // imitation check: does the change make quick play choose more like deep search? Clearly worse ones are usually skipped; better ones get an easier test
-    let th=.51,imit='';if(!mu&&!ctl&&TR.teach.length>=100){const HT=pxTeach(),TT=HT.length?[...TR.teach,...HT,...HT]:TR.teach,a0=agree(cur,TT),a1=agree(C,TT);if(a1<a0-.01&&R()<.7){S.ai.tried++;S.ai.skipI=(S.ai.skipI||0)+1;saveAI();renderTrain();await tick();continue}if(a1>a0+.005){th=.505;imit=` and chose like deep search${HT.length?' and your winning plays':''} ${Math.round(a1*100)}% of the time (was ${Math.round(a0*100)}%)`}}
-    // quick look first: most changes are clearly worse and get dropped after 400 matches
-    const s0=await duel(C,cur,400,seed+3,ctl,mu);let s1=-1,ok=false,s2=0;
-    if(s0>=0&&s0>th-2*Math.sqrt(.25/800)){s1=await duel(C,cur,1200,seed+1,ctl,mu);if(s1>th){s2=await duel(C,cur,2400,seed+2,ctl,mu);ok=s2>th}}else if(s0>=0)s1=0;
-    DBG=null;if(s0<0||s1<0||s2<0)break;
+    // your winning plays from Play: a change that makes quick play choose more like them gets a slightly easier test (never a reason to skip one)
+    let sp=null,imit='';if(!mu&&!ctl){const HT=pxTeach();if(HT.length>=30){const a0=agree(cur,HT),a1=agree(C,HT);if(a1>a0+.01){sp={a:.05};imit=` and chose like your winning plays ${Math.round(a1*100)}% of the time (was ${Math.round(a0*100)}%)`}}}
+    // sequential test: clearly worse changes are dropped after a few hundred matches, close calls get more games, and every game counts
+    const sq=await duelSeq(C,cur,seed+1,ctl,mu,sp);DBG=null;if(!sq)break;let ok=sq.ok;const s2=sq.s;
     const broke=chk.money+chk.calls+chk.sell+chk.gigs+chk.dice+chk.solo;
-    S.ai.tried++;S.ai.games+=Math.round((s2?8000:s1?3200:800)*2.4);if(broke){S.ai.broke=(S.ai.broke||0)+1;ok=false}
+    S.ai.tried++;S.ai.games+=Math.round(sq.n*4.8);if(broke){S.ai.broke=(S.ai.broke||0)+1;ok=false}
+    for(const k of dir?['*nudge']:ch){const x=ks[k]||[0,0];ks[k]=[x[0]+1,Math.round((x[1]+s2)*1e4)/1e4]}
     // final guard against lucky streaks: the change must not make the AI worse against the built-in one
     let vb=-1;if(ok){vb=await duel(C,W0,2000,4242);if(vb<0)break;if(vb<(S.ai.vsBase??.5)-.003)ok=false}
+    if(!ok){if(dir&&!mirror&&s2<.497)S.ai.nudge={mu,ctl,dir};if(!dir&&ch.length===1&&!WCONT.includes(ch[0])){tabu[tsig(ch[0],tgt[ch[0]])]=S.ai.kept|0;const tk=Object.keys(tabu);for(const k of tk)if((S.ai.kept|0)-tabu[k]>=3)delete tabu[k];const t2=Object.keys(tabu);if(t2.length>400)for(const k of t2.slice(0,t2.length-400))delete tabu[k]}}
     if(ok){S.ai.W=C;S.ai.kept++;if(mu)S.ai.mk={...(S.ai.mk||{}),[mu]:((S.ai.mk||{})[mu]||0)+1};applyAI();S.ai.vsBase=vb;
-      S.ai.last={t:Date.now(),txt:`${pre}${ch.map(k=>WNAME[k]+' '+base[k]+' → '+tgt[k]).join(', ')}. Beat the old version in ${Math.round(s2*1000)/10}% of games${imit}.`};S.ai.agree=TR.teach.length?agree(C,TR.teach):S.ai.agree;
-      S.ai.log=[`${new Date().toLocaleString()}: changed ${pre}${ch.map(k=>WNAME[k]+' ('+base[k]+' → '+tgt[k]+')').join(', ')}; beat the previous AI ${Math.round(s2*1000)/10}% of games`,...(S.ai.log||[])].slice(0,12)}
+      S.ai.last={t:Date.now(),txt:`${what}. Beat the old version in ${Math.round(s2*1000)/10}% of ${(sq.n*2).toLocaleString()} matches${imit}.`};S.ai.agree=TR.teach.length?agree(C,TR.teach):S.ai.agree;
+      S.ai.log=[`${new Date().toLocaleString()}: ${dir?what:'changed '+pre+ch.map(k=>WNAME[k]+' ('+base[k]+' → '+tgt[k]+')').join(', ')}; beat the previous AI ${Math.round(s2*1000)/10}% of ${(sq.n*2).toLocaleString()} matches`,...(S.ai.log||[])].slice(0,12)}
     saveAI();renderTrain()}
   TR.on=false;renderTrain()}
 /* ---------- AI deck lab: a deck that evolves by playing, using the whole card pool ---------- */
@@ -2439,8 +2462,9 @@ function renderTrain(){botStats();homeLive();{const vb=$('#verBox');if(vb)try{ai
   <p class="small">${TR.on?'<b>Training…</b> keep this page open, choom. ':''}${a?`Tried ${a.tried} changes, kept ${a.kept}. ${a.games.toLocaleString()} practice games played. The current AI wins ${Math.round((a.vsBase||.5)*100)}% of games against the built-in one with the same decks.${a.broke?` ${a.broke} candidates were thrown out for breaking a rule.`:''}`:'Not trained yet. Still running on factory firmware.'}</p>
   <p class="small"><b>Matchup play styles:</b> ${Object.entries(ARCHN).map(([k,n])=>`${n} ${(a&&a.mk&&a.mk[k])||0} upgrade${((a&&a.mk&&a.mk[k])||0)===1?'':'s'}`).join(' · ')}. It reads the rival's style only from Legends they've Called, cards in their trash and what's on their side of the table. Never from their hand or deck.</p>
   <p class="small"><b>Judging boards:</b> ${AIN.P} rates each board with a small neural net that reads 62 public facts about the board, learned from 580,000 positions of self-play. Every 40 training rounds it re-learns that net from its own latest games and keeps the new one only if it then wins more${a&&a.evT?` (tried ${a.evT}, kept ${a.evK||0})`:''}.</p>
-  ${a&&a.tn?`<p class="small"><b>Learning from deep search:</b> ${AIN.P} lets deep search play some games and keeps ${a.tn.toLocaleString()} of its choices as examples. Quick play now picks the same play as deep search ${Math.round((a.agree||0)*100)}% of the time. Changes that make it choose more like deep search get an easier test, and changes that make it choose less like it are usually skipped${a.skipI?` (${a.skipI} skipped so far)`:''}. Every change still has to win more games to be kept.${S.practice&&S.practice.teach&&S.practice.teach.length?` It also studies ${S.practice.teach.length} plays you made in Play ${AIN.P} games you won (they count double), and trains more against the decks that beat it.`:''}</p>`:''}
-  <p class="small"><b>Deep search:</b> in the games you watch and in Real matches, ${AIN.P} also thinks ahead before its biggest choices. For its top plays and four attack plans, it plays the rest of the game out 8 times each and picks what wins most. The rival's hidden cards in those imagined games are made up from cards that fit what's public, never their real hand or deck. In testing, deep search won 64% of games against ${AIN.P}'s quick play with the same decks. It takes about 100 times longer per game, so training and deck building use the quick play, and every training upgrade makes the deep search better too.</p>
+  ${a&&a.tn?`<p class="small"><b>Learning from deep search:</b> ${AIN.P} lets deep search play some games and keeps ${a.tn.toLocaleString()} of its choices as examples. Quick play now picks the same play as deep search ${Math.round((a.agree||0)*100)}% of the time. This is shown for interest only: the trained quick play now wins about as often as deep search, so changes are no longer judged by how much they copy it.${S.practice&&S.practice.teach&&S.practice.teach.length?` It also studies ${S.practice.teach.length} plays you made in Play ${AIN.P} games you won: a change that makes it choose more like you gets a slightly easier test. It also trains more against the decks that beat it.`:''}</p>`:''}
+  <p class="small"><b>How changes are tested:</b> each change plays paired matches against the current version in batches, and the test stops as soon as the result is clear. Clearly worse changes are dropped after a few hundred matches, and close calls get up to 8,000. Every match counts. ${AIN.P} tries the settings that have come closest to winning more often, doesn't retry a change that already failed until 3 more upgrades are kept, and sometimes nudges all its card value weights together (if a nudge loses, it tries the opposite way next).</p>
+  <p class="small"><b>Deep search:</b> in the games you watch and in Real matches, ${AIN.P} also thinks ahead before its biggest choices. For its top plays and four attack plans, it plays the rest of the game out 8 times each and picks what wins most. The rival's hidden cards in those imagined games are made up from cards that fit what's public, never their real hand or deck. Against the untrained quick play, deep search won 64% of games. The trained quick play now wins about as often as deep search does. Deep search takes about 25 times longer per game, so training and deck building use the quick play, and every training upgrade makes the deep search better too.</p>
   ${a&&a.log&&a.log.length?`<ul class="small">${a.log.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${a||S.aiBak?guardHtml('trainReset','AI training',S.aiBak&&!a):''}`;
   $('#trainGo').onclick=()=>{if(TR.on)TR.on=false;else trainLoop()};guardBind('trainReset',()=>{TR.on=false;S.aiBak=S.ai;S.ai=null;applyAI();saveAI();renderTrain()},()=>{S.ai=S.aiBak;S.aiBak=null;applyAI();saveAI();renderTrain()})}
 
