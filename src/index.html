@@ -2003,13 +2003,16 @@ function sidePart(main,alt,O,T){const per=O.map(()=>[0,0]);for(const [j,s,f] of 
 function wrPartW(d,O,i0,n,seed,Wa){let w=0;for(let i=i0;i<i0+n;i++)w+=game(d,O[i%O.length],seed+i*7919,i%2===0,Wa);return w}
 function wrPart(d,O,i0,n,seed){let w=0;for(let i=i0;i<i0+n;i++)w+=game(d,O[i%O.length],seed+i*7919,i%2===0);return w}
 function scoreSync(O,a,b,N,seed){const r=rng(seed);let d=0,w=0,d2=0;for(let i=0;i<N;i++){const o=O[r()*O.length|0],s=(r()*1e9)|0,f=i%2===0;const ua=a.use?(a.use.includes(o.nm)?1:0):undefined,ub=b.use?(b.use.includes(o.nm)?1:0):undefined,x=match(a,o,s,f,undefined,undefined,ua),y=match(b,o,s,f,undefined,undefined,ub);d+=x-y;d2+=(x-y)*(x-y);w+=x}return {d,w,d2}}
+// the same games as scoreSync, split in two: the base deck's results are played once (scoreBase) and reused for every swap tested against it (scoreVs)
+function scoreBase(O,b,N,seed){const r=rng(seed),ys=[];for(let i=0;i<N;i++){const o=O[r()*O.length|0],s=(r()*1e9)|0,f=i%2===0;ys.push(match(b,o,s,f,undefined,undefined,b.use?(b.use.includes(o.nm)?1:0):undefined))}return ys}
+function scoreVs(O,a,ys,N,seed){const r=rng(seed);let d=0,w=0,d2=0;for(let i=0;i<N;i++){const o=O[r()*O.length|0],s=(r()*1e9)|0,f=i%2===0;const x=match(a,o,s,f,undefined,undefined,a.use?(a.use.includes(o.nm)?1:0):undefined),y=ys[i];d+=x-y;d2+=(x-y)*(x-y);w+=x}return {d,w,d2}}
 /*SIM-END*/
 /* ---------- background workers: each bot simulates in its own thread, so training is faster and the app stays smooth ---------- */
 const SIMSRC=(()=>{try{const a='/*SIM-'+'BEGIN*/',z='/*SIM-'+'END*/';const t=[...document.scripts].map(s=>s.textContent).find(x=>x.includes(a)&&x.includes(z));return t?t.slice(t.indexOf(a),t.indexOf(z)):null}catch(e){return null}})();
 const WSRC=SIMSRC&&`const sellable=c=>c.sell??(c.type!=='Unit');\n${SIMSRC}\nlet POOL=[];onmessage=e=>{const m=e.data;try{if(m.wd)WD=m.wd;if(m.la)LEGARCH=m.la;let out;
  if(m.op==='ping')out=1;else if(m.op==='cp'){CARDPOOL=m.cp;out=1}else if(m.op==='pool'){POOL=m.pool;out=1}
  else if(m.op==='duel'){DBG=m.chk?{turns:0,money:0,calls:0,sell:0,gigs:0,dice:0,solo:0}:null;out={t:duelSync(POOL,m.Wc,m.Wb,m.N,m.seed,m.ctl,m.mu),q:DSQ,chk:DBG};DBG=null}
- else if(m.op==='feat')out=featSync(POOL,m.W,m.N,m.seed);else if(m.op==='teach')out=teachSync(POOL,m.W,m.N,m.seed);else if(m.op==='score')out=scoreSync(m.O,m.a,m.b,m.N,m.seed);else if(m.op==='wr')out=m.Wa?wrPartW(m.d,m.O,m.i0,m.N,m.seed,m.Wa):wrPart(m.d,m.O,m.i0,m.N,m.seed);else if(m.op==='side')out=sidePart(m.main,m.alt,m.O,m.T);
+ else if(m.op==='feat')out=featSync(POOL,m.W,m.N,m.seed);else if(m.op==='teach')out=teachSync(POOL,m.W,m.N,m.seed);else if(m.op==='score')out=scoreSync(m.O,m.a,m.b,m.N,m.seed);else if(m.op==='sbase')out=scoreBase(m.O,m.b,m.N,m.seed);else if(m.op==='svs')out=scoreVs(m.O,m.a,m.ys,m.N,m.seed);else if(m.op==='wr')out=m.Wa?wrPartW(m.d,m.O,m.i0,m.N,m.seed,m.Wa):wrPart(m.d,m.O,m.i0,m.N,m.seed);else if(m.op==='side')out=sidePart(m.main,m.alt,m.O,m.T);
  postMessage({id:m.id,out})}catch(err){postMessage({id:m.id,err:String(err&&err.message||err)})}}`;
 function mkSim(){const X={w:null,ok:false,q:{},n:0,pv:-1};
   try{if(WSRC&&typeof Worker!=='undefined'){X.w=new Worker(URL.createObjectURL(new Blob([WSRC],{type:'text/javascript'})));
@@ -2035,13 +2038,15 @@ const SLOTW=[3,2,1,1];const slotPut=()=>{if(!slotQ.length){slotUsed--;return}let
 const LIVEG={},LIVEB={},LIVES={};
 function liveAdd(bot,n){if(!/^[PDG]$/.test(bot)||!(n>0))return;LIVEG[bot]=(LIVEG[bot]||0)+n;try{pbTick()}catch(e){}}
 function liveShow(bot,saved){if(LIVEB[bot]!==saved){LIVEB[bot]=saved;LIVEG[bot]=0}const v=Math.max(LIVES[bot]||0,saved+(LIVEG[bot]||0));LIVES[bot]=v;return v}
-async function runChunks(bot,chunks,msg,sync,stop,prep,nb){const G=simFor(bot);await Promise.all(G.map(x=>x.ready));const res=new Array(chunks.length);let next=0;
+async function runChunks(bot,chunks,msg,sync,stop,prep,nb,each){const G=simFor(bot);await Promise.all(G.map(x=>x.ready));const res=new Array(chunks.length);let next=0;
   const live=G.filter(x=>x.ok);for(const X of live)if(X.cpv!==CARDPOOL.length){const x=await X.call({op:'cp',cp:CARDPOOL});if(x.err)X.ok=false;else X.cpv=CARDPOOL.length}if(prep)for(const X of live)await prep(X);
   const run=async X=>{while(next<chunks.length&&!stop()){const i=next++,c=chunks[i];let got=null;
       if(X&&X.ok){await slotGet(bot);let x;try{x=await X.call(msg(c))}finally{slotPut()}if(!x.err)got=x.out;else X.ok=false}
       if(got==null){got=sync(c);await tick()}
-      res[i]=got;liveAdd(bot,c.n||c.N||0);while(busy&&!nb&&!stop())await sleep(500)}};
+      res[i]=got;liveAdd(bot,c.n||c.N||0);if(each)each(i);while((busy||SGBUSY>0)&&!nb&&!stop())await sleep(500)}};
   await Promise.all(live.length?live.map(run):[run(null)]);return stop()?null:res}
+// suggestions running: the training bots pause, as they do for "Build my best deck", so the suggestions get every core
+let SGBUSY=0;
 const simMode=()=>{const G=Object.values(SIMW).flat();return G.length?G.filter(x=>x.ok).length:-1};
 const DEEPW=()=>({...WD,look:3});
 // same games as winRate(), split across the worker threads; nb: don't pause while the page is busy (the deck builder itself sets busy)
@@ -2758,13 +2763,25 @@ async function suggestSwaps(L,list,own,prog,stop){const x={L:L.slice(),list:{...
   const outs=Object.keys(list).map(k=>S.cards[k]).filter(Boolean).sort((a,b)=>(pop[a.k]||0)-(pop[b.k]||0)).slice(0,6);
   if(!ins.length)return {err:own?'No spare cards in your collection fit these Legends. Untick "only cards I own" to see cards you could buy.':'No other cards fit these Legends.'};
   const tries=[];for(const i of ins)for(const o of outs)if(i.k!==o.k)tries.push({o,i});
-  const res=[];let done=0;const seed=4243;
-  for(const t of tries){if(stop())return null;const y={L:x.L,list:{...x.list}};if(--y.list[t.o.k]<=0)delete y.list[t.o.k];y.list[t.i.k]=(y.list[t.i.k]||0)+1;
-    const r=await labScore(y,x,300,seed,stop,'S');if(!r)return null;res.push({...t,d:r.d});prog(++done/(tries.length+6))}
-  const top=res.filter(r=>r.d>0).sort((a,b)=>b.d-a.d).slice(0,6),seen=new Set(),out=[];
-  for(const t of top){if(stop())return null;const y={L:x.L,list:{...x.list}};if(--y.list[t.o.k]<=0)delete y.list[t.o.k];y.list[t.i.k]=(y.list[t.i.k]||0)+1;
-    const r=await labScore(y,x,1500,seed+99,stop,'S');if(!r)return null;prog(++done/(tries.length+6));if(r.d>.004&&!seen.has(t.i.k+'|'+t.o.k)){seen.add(t.i.k+'|'+t.o.k);out.push({out:t.o.k,in:t.i.k,d:r.d})}}
-  return {sw:out.sort((a,b)=>b.d-a.d).slice(0,5),tested:tries.length}}
+  // Same games and the same answer as testing each swap with labScore(swap, deck, ...) one after another, but much faster:
+  // the unchanged deck's games are identical for every swap (same opponents, shuffles and seats), so they are played once and reused,
+  // and all swaps go to the worker threads in one batch, so every core stays busy. The training bots pause meanwhile.
+  const seed=4243,wd=WD,la=LEGARCH,O=labOpps('S'),base=labDeck(x),swapped=t=>{const y={L:x.L,list:{...x.list}};if(--y.list[t.o.k]<=0)delete y.list[t.o.k];y.list[t.i.k]=(y.list[t.i.k]||0)+1;return labDeck(y)};
+  const blocks=N=>{const C=[];for(let i=0;i<N;i+=100)C.push({n:Math.min(100,N-i),i});return C};
+  const B1=blocks(300).map(c=>({...c,seed:(seed+c.i*7)|0})),B2=blocks(1500).map(c=>({...c,seed:(seed+99+c.i*7)|0}));
+  const total=B1.length+B2.length+tries.length*B1.length+6*B2.length;let done=0;const step=()=>prog(++done/total);
+  const run=(C,msg,sync)=>runChunks('B',C,c=>({...msg(c),O,N:c.n,seed:c.seed,wd,la}),c=>{const w0=WD,l0=LEGARCH;WD=wd;LEGARCH=la;try{return sync(c)}finally{WD=w0;LEGARCH=l0}},stop,null,1,step);
+  const vs=async(list,B,ys)=>{const C=[];list.forEach((t,j)=>{const a=swapped(t);B.forEach((c,k)=>C.push({...c,j,k,a}))});
+    const r=await run(C,c=>({op:'svs',a:c.a,ys:ys[c.k]}),c=>scoreVs(O,c.a,ys[c.k],c.n,c.seed));if(!r)return null;
+    const d=list.map(()=>0);C.forEach((c,i)=>d[c.j]+=r[i].d);return d};
+  SGBUSY++;try{
+    const bc=[...B1,...B2],ys=await run(bc,c=>({op:'sbase',b:base}),c=>scoreBase(O,base,c.n,c.seed));if(!ys)return null;
+    const y1=ys.slice(0,B1.length),y2=ys.slice(B1.length);
+    const d1=await vs(tries,B1,y1);if(!d1)return null;const res=tries.map((t,j)=>({...t,d:d1[j]/300}));
+    const top=res.filter(r=>r.d>0).sort((a,b)=>b.d-a.d).slice(0,6),seen=new Set(),out=[];
+    const d2=top.length?await vs(top,B2,y2):[];if(!d2)return null;
+    top.forEach((t,j)=>{const d=d2[j]/1500;if(d>.004&&!seen.has(t.i.k+'|'+t.o.k)){seen.add(t.i.k+'|'+t.o.k);out.push({out:t.o.k,in:t.i.k,d})}});
+    return {sw:out.sort((a,b)=>b.d-a.d).slice(0,5),tested:tries.length}}finally{SGBUSY--}}
 function sgHtml(id){const g=SG[id];if(!g)return '';if(g.run)return `<div class="note small">Testing card swaps against the field… ${Math.round((g.p||0)*100)}%</div>`;
   if(g.err)return `<p class="small warn">${esc(g.err)}</p>`;
   if(!g.sw.length)return `<p class="small">Tested ${g.tested} single-card swaps${g.own?' using cards you own':''}. None won clearly more often, so this list is already in good shape. Try again with "only cards I own" unticked to see cards worth buying.</p>`;
