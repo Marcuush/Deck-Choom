@@ -34,7 +34,9 @@ try { ({ chromium } = require('playwright')) } catch (e) {
 
 /* ---------- the account: runner key -> Firebase ID token (and App Check token if set) ---------- */
 let KEY = null, idTok = null, idExp = 0, acTok = null, acExp = 0;
-function parseKey(s) { try { const k = JSON.parse(Buffer.from(String(s).trim(), 'base64').toString('utf8')); return k && k.v === 1 && k.u && k.rt && k.k && k.p ? k : null } catch (e) { return null } }
+// a key pasted twice (or with spaces, quotes or a BOM around it) still works: take the first copy that decodes
+function parseKey(s) { s = String(s || '').replace(/[\uFEFF"'\s]/g, ''); for (const part of [s, ...s.split(/(?=eyJ2Ijox)/)]) { const k = parseKey1(part); if (k) return k } return null }
+function parseKey1(s) { try { const k = JSON.parse(Buffer.from(String(s).trim(), 'base64').toString('utf8')); return k && k.v === 1 && k.u && k.rt && k.k && k.p ? k : null } catch (e) { return null } }
 async function ask(q) { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); return new Promise(r => rl.question(q, a => { rl.close(); r(a.trim()) })) }
 async function loadKey() {
   if (fs.existsSync(F.key)) {
