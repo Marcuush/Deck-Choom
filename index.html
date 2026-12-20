@@ -832,7 +832,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.20-3'; // bump on every change: date plus a number
+const APPV='2026.12.20-4'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
@@ -2066,7 +2066,7 @@ async function runChunks(bot,chunks,msg,sync,stop,prep,nb,each){const G=simFor(b
   const run=async X=>{while(next<chunks.length&&!stop()){const i=next++,c=chunks[i];let got=null;
       if(X&&X.ok){await slotGet(bot);let x;try{x=await X.call(msg(c))}finally{slotPut()}if(!x.err)got=x.out;else X.ok=false}
       if(got==null){got=sync(c);await tick()}
-      res[i]=got;liveAdd(bot,c.n||c.N||0);if(each)each(i);while((busy||SGBUSY>0)&&!nb&&!stop())await sleep(500)}};
+      res[i]=got;liveAdd(bot,Array.isArray(c)?c.length*2:(c.n||c.N||0)*(c.w||1));if(each)each(i);while((busy||SGBUSY>0)&&!nb&&!stop())await sleep(500)}};
   await Promise.all(live.length?live.map(run):[run(null)]);return stop()?null:res}
 // suggestions running: the training bots pause, as they do for "Build my best deck", so the suggestions get every core
 let SGBUSY=0;
@@ -2271,7 +2271,7 @@ function labOpps(bot){const T=tournOpps().map(d=>({...d,nm:d.t.split(' · ').sli
   const mate=bot==='G'?teamDeck(S.lab):teamDeck(S.gonk);if(mate)O.push({...mate,nm:'Teammate: '+(bot==='G'?AIN.D:AIN.G)+"'s deck"});
   return O}
 function labSided(d,x){const sd=x&&x.side;if(!sd||!sd.in)return d;const side=[],sout=[];for(const k in sd.in){const c=S.cards[k];if(c)for(let i=0;i<sd.in[k];i++)side.push(c)}for(const k in (sd.out||{})){const c=S.cards[k];if(c)for(let i=0;i<sd.out[k];i++)sout.push(c)}return {...d,side,sout,use:sd.use||[]}}
-async function labScore(A,B,N,seed,stop,bot){stop=stop||(()=>!LAB.on);const O=labOpps(bot),sx=bot==='G'?S.gonk:(bot||'D')==='D'?S.lab:null,a=labSided(labDeck(A),sx),b=labSided(labDeck(B),sx),C=[];for(let i=0;i<N;i+=100)C.push({n:Math.min(100,N-i),seed:(seed+i*7)|0});
+async function labScore(A,B,N,seed,stop,bot){stop=stop||(()=>!LAB.on);const O=labOpps(bot),sx=bot==='G'?S.gonk:(bot||'D')==='D'?S.lab:null,a=labSided(labDeck(A),sx),b=labSided(labDeck(B),sx),C=[];for(let i=0;i<N;i+=100)C.push({n:Math.min(100,N-i),seed:(seed+i*7)|0,w:4.8});
   const r=await runChunks(bot||'D',C,c=>({op:'score',O,a,b,N:c.n,seed:c.seed,wd:WD,la:LEGARCH}),c=>scoreSync(O,a,b,c.n,c.seed),stop);
   if(!r)return null;let d=0,w=0,d2=0;for(const x of r){d+=x.d;w+=x.w;d2+=x.d2||0}return {d:d/N,w:w/N,d2,n:N,sd:d}}
 // Sequential test: play in blocks of 200 paired matches and stop as soon as the change is clearly worse (most are) or clearly better.
@@ -2317,14 +2317,14 @@ async function sideRound(bot){const x=bot==='G'?S.gonk:PB[bot]?(S.pb||{})[bot]:S
     if(--nw.in[o]<=0)delete nw.in[o];nw.in[n.k]=(nw.in[n.k]||0)+1;note=`side deck: ${S.cards[o].n} → ${n.n}`}
   else{const ks=Object.entries(nw.out).flatMap(([k,q])=>Array(q).fill(k));const o=ks[R()*ks.length|0];const c=Object.keys(x.list).filter(k=>k!==o&&(nw.out[k]||0)<x.list[k]);if(!o||!c.length)return;const n=c[R()*c.length|0];
     if(--nw.out[o]<=0)delete nw.out[o];nw.out[n]=(nw.out[n]||0)+1;note=`take out ${S.cards[n].n} instead of ${S.cards[o].n} when siding`}
-  const a=await sideScore(x,x.side,seed+1,bot);if(!a)return;const b=await sideScore(x,nw,seed+1,bot);if(!b)return;x.games+=labOpps(bot).length*160;
+  const a=await sideScore(x,x.side,seed+1,bot);if(!a)return;const b=await sideScore(x,nw,seed+1,bot);if(!b)return;x.games+=new Set(labOpps(bot)).size*160;
   if(b.gain>a.gain+.004){x.side={...nw,gain:b.gain,use:b.use};x.log=[`${new Date().toLocaleString()}: ${note} (side deck now adds ${(b.gain*100).toFixed(1)} points across the field)`,...(x.log||[])].slice(0,15)}
   else{x.side.gain=a.gain;x.side.use=a.use}x.side.t=1}
 const O_len=()=>labOpps().length;
 async function labLoop(){if(LAB.on)return;LAB.on=true;renderLab();
   if(!S.lab){const x=await labSeed();if(!x){LAB.on=false;renderLab();return}const w0=x.__w;delete x.__w;S.lab={...x,tried:0,kept:0,games:0,log:[],wt:w0!=null?w0:await labWtA(x),started:new Date().toLocaleDateString()};S.lab.wt0=S.lab.wt;saveLab();renderLab();if(w0!=null&&LAB.on){S.lab.wt=await labWtA(S.lab);S.lab.wt0=S.lab.wt;saveLab();renderLab()}}
   let round=0;
-  while(LAB.on){const bv=S.ai?.kept||0;if(S.lab.brain==null){S.lab.brain=bv;if(S.lab.tn==null)S.lab.tn=-1}else if(S.lab.brain!==bv||(S.lab.tn&&S.lab.tn!==TOURN.length)){const newField=S.lab.tn&&S.lab.tn!==TOURN.length;S.lab.brain=bv;S.lab.tn=TOURN.length;await tick();const before=S.lab.wt;S.lab.wt=await labWtA(S.lab);S.lab.wa=await labWaA(S.lab);S.lab.games+=Math.max(840,TOURN.length*20);if(newField)S.lab.wt0=S.lab.wt;S.lab.log=[`${new Date().toLocaleString()}: ${newField?`the test field grew to ${TOURN.length} top-8 decks; re-tested the deck against all of them: now ${Math.round(S.lab.wt*100)}%`:`learned ${AIN.P}'s upgrade #${bv} and re-tested the deck with it: ${Math.round(before*100)}% → ${Math.round(S.lab.wt*100)}% vs tournament decks`}`,...(S.lab.log||[])].slice(0,8);saveLab();renderLab();continue}
+  while(LAB.on){const bv=S.ai?.kept||0;if(S.lab.brain==null){S.lab.brain=bv;if(S.lab.tn==null)S.lab.tn=-1}else if(S.lab.brain!==bv||(S.lab.tn&&S.lab.tn!==TOURN.length)){const newField=S.lab.tn&&S.lab.tn!==TOURN.length;S.lab.brain=bv;S.lab.tn=TOURN.length;await tick();const before=S.lab.wt;S.lab.wt=await labWtA(S.lab);S.lab.wa=await labWaA(S.lab);S.lab.games+=Math.max(840,tournOpps().length*20)+Math.max(840,labOpps().length*30);if(newField)S.lab.wt0=S.lab.wt;S.lab.log=[`${new Date().toLocaleString()}: ${newField?`the test field grew to ${TOURN.length} top-8 decks; re-tested the deck against all of them: now ${Math.round(S.lab.wt*100)}%`:`learned ${AIN.P}'s upgrade #${bv} and re-tested the deck with it: ${Math.round(before*100)}% → ${Math.round(S.lab.wt*100)}% vs tournament decks`}`,...(S.lab.log||[])].slice(0,8);saveLab();renderLab();continue}
     if(S.lab.L.some(k=>promoOnly(S.cards[k]))||Object.keys(S.lab.list).some(k=>promoOnly(S.cards[k]))||Object.keys((S.lab.side&&S.lab.side.in)||{}).some(k=>promoOnly(S.cards[k]))){const R=rng(Date.now()%1e9|0);let y={L:S.lab.L.slice(),list:{...S.lab.list}},nt=[];
       for(let g=0;g<6&&y.L.some(k=>promoOnly(S.cards[k]));g++){const m=labMutate(y,()=>R()*.1);y=m.y;nt.push(...m.note)}
       const pool=labPool(y.L.map(k=>S.cards[k]),true);for(const k of Object.keys(y.list))if(promoOnly(S.cards[k])){let q=y.list[k];delete y.list[k];while(q--){const o=pool.filter(c=>(y.list[c.k]||0)<3);if(!o.length)break;const c=o[R()*o.length|0];y.list[c.k]=(y.list[c.k]||0)+1;nt.push(`${S.cards[k].n} → ${c.n}`)}}
@@ -2333,7 +2333,7 @@ async function labLoop(){if(LAB.on)return;LAB.on=true;renderLab();
     const seed=(Date.now()%1e9)|0,R=rng(seed);const {y,note}=labMutate(S.lab,R);if(!note.length||checkDeck(y).issues.length){await tick();continue}
     const s2=await labSeq(y,S.lab,seed+1);if(!s2)break;const ok=s2.ok;if(y.ins)cgUpd(S.lab,y.ins,y.outs,s2.d);
     S.lab.tried++;S.lab.games+=Math.round(s2.n*2*2.4);
-    if(ok){const prev=S.lab.wt;S.lab.L=y.L;S.lab.list=y.list;S.lab.kept++;teamSync();if(S.lab.kept%8===0){S.lab.hof=[...(S.lab.hof||[]),{L:S.lab.L.slice(),list:{...S.lab.list}}].slice(-6)}S.lab.wt=await labWtA(S.lab);S.lab.wa=await labWaA(S.lab);
+    if(ok){const prev=S.lab.wt;S.lab.L=y.L;S.lab.list=y.list;S.lab.kept++;teamSync();if(S.lab.kept%8===0){S.lab.hof=[...(S.lab.hof||[]),{L:S.lab.L.slice(),list:{...S.lab.list}}].slice(-6)}S.lab.wt=await labWtA(S.lab);S.lab.wa=await labWaA(S.lab);S.lab.games+=Math.max(840,tournOpps().length*20)+Math.max(840,labOpps().length*30);
       S.lab.log=[`${new Date().toLocaleString()}: ${note.join('; ')} (won ${(s2.d*100).toFixed(1)} points more often)`,...(S.lab.log||[])].slice(0,15)}
     saveLab();renderLab()}
   LAB.on=false;renderLab()}
@@ -2446,26 +2446,26 @@ async function gonkSeed(stop){const cands=seedDecks(S.own,{pop:{},n:0,curve:null
   for(const c of pick){let x;if(c.mate){x={L:S.lab.L.slice(),list:{}};for(const k in S.lab.list)x.list[k]=Math.min(S.lab.list[k],gCap(k));for(const k in x.list)if(!x.list[k])delete x.list[k]}else{x={L:c.L.map(l=>l.k),list:{}};c.list.forEach(k=>x.list[k.k]=(x.list[k.k]||0)+1)}if(!gonkLegal(x)&&!gonkRepair(x,R))continue;if(!gonkLegal(x))continue;
     const w=await wrA('G',labDeck(x),T,T.length*2,99);if(w>bw){bw=w;best=x}if(stop())return null}
   if(best)best.__w=bw;return best}
-const gonkWt=x=>{const T=tournOpps();return wrA('G',labDeck(x),T,Math.max(840,T.length*20),777)};
+const gonkN=()=>Math.max(840,tournOpps().length*20),gonkWt=x=>{const T=tournOpps();return wrA('G',labDeck(x),T,gonkN(),777)};
 function saveGonk(){saveLocal();if(db&&uid&&cloudIn)db.collection('data/users/'+uid).doc('gonk').set({json:JSON.stringify(S.gonk)}).catch(()=>{})}
 async function gonkLoop(){if(GK.on)return;GK.on=true;renderGonk();const stop=()=>!GK.on;
   try{
   if(!gonkLegal(S.gonk)){let x=null;if(S.gonk){x={L:S.gonk.L.slice(),list:{...S.gonk.list}};if(!gonkRepair(x,rng(Date.now()%1e9|0))||!gonkLegal(x))x=null}
     if(!x){GK.msg='';x=await gonkSeed(stop);if(!x){if(GK.on)GK.msg='nocards';GK.on=false;renderGonk();return}
       S.gonk={...x,tried:0,kept:0,games:0,log:[],wt:x.__w!=null?x.__w:await gonkWt(x),started:new Date().toLocaleDateString(),sig:ownSig(),brain:S.ai?.kept||0};delete S.gonk.__w;S.gonk.wt0=S.gonk.wt}
-    else{const before=S.gonk.wt;Object.assign(S.gonk,x,{sig:ownSig()});S.gonk.wt=await gonkWt(S.gonk);S.gonk.log=[`${new Date().toLocaleString()}: your collection changed, so it swapped out cards you no longer have: ${Math.round((before||0)*100)}% → ${Math.round(S.gonk.wt*100)}%`,...(S.gonk.log||[])].slice(0,15)}
+    else{const before=S.gonk.wt;Object.assign(S.gonk,x,{sig:ownSig()});S.gonk.wt=await gonkWt(S.gonk);S.gonk.games=(S.gonk.games||0)+gonkN();S.gonk.log=[`${new Date().toLocaleString()}: your collection changed, so it swapped out cards you no longer have: ${Math.round((before||0)*100)}% → ${Math.round(S.gonk.wt*100)}%`,...(S.gonk.log||[])].slice(0,15)}
     saveGonk();renderGonk()}
   let gr=0;
   while(GK.on){const g=S.gonk,bv=S.ai?.kept||0;if(g.side)sideLegal(g);
     if(g.sig!==ownSig()){const before=g.wt;g.sig=ownSig();if(!gonkLegal(g)){const x={L:g.L.slice(),list:{...g.list}};if(!gonkRepair(x,rng(Date.now()%1e9|0))||!gonkLegal(x)){S.gonk=null;saveGonk();GK.restart=1;break}g.L=x.L;g.list=x.list}
-      g.wt=await gonkWt(g);g.games+=840;g.log=[`${new Date().toLocaleString()}: your collection changed. It re-checked the deck${before!=null?`: ${Math.round(before*100)}% → ${Math.round(g.wt*100)}%`:''}, and new cards are now in its pool`,...(g.log||[])].slice(0,15);saveGonk();renderGonk();continue}
-    if(g.tn!==TOURN.length){const before=g.wt,first=g.tn==null;g.tn=TOURN.length;if(!first){g.wt=await gonkWt(g);g.games+=840;g.log=[`${new Date().toLocaleString()}: the test field grew to ${TOURN.length} tournament decks; re-tested: ${Math.round(before*100)}% → ${Math.round(g.wt*100)}%`,...(g.log||[])].slice(0,15);saveGonk();renderGonk();continue}}
-    if(g.brain!==bv){const before=g.wt;g.brain=bv;g.wt=await gonkWt(g);g.games+=840;g.log=[`${new Date().toLocaleString()}: learned ${AIN.P}'s upgrade #${bv} and re-tested: ${Math.round(before*100)}% → ${Math.round(g.wt*100)}%`,...(g.log||[])].slice(0,15);saveGonk();renderGonk();continue}
+      g.wt=await gonkWt(g);g.games+=gonkN();g.log=[`${new Date().toLocaleString()}: your collection changed. It re-checked the deck${before!=null?`: ${Math.round(before*100)}% → ${Math.round(g.wt*100)}%`:''}, and new cards are now in its pool`,...(g.log||[])].slice(0,15);saveGonk();renderGonk();continue}
+    if(g.tn!==TOURN.length){const before=g.wt,first=g.tn==null;g.tn=TOURN.length;if(!first){g.wt=await gonkWt(g);g.games+=gonkN();g.log=[`${new Date().toLocaleString()}: the test field grew to ${TOURN.length} tournament decks; re-tested: ${Math.round(before*100)}% → ${Math.round(g.wt*100)}%`,...(g.log||[])].slice(0,15);saveGonk();renderGonk();continue}}
+    if(g.brain!==bv){const before=g.wt;g.brain=bv;g.wt=await gonkWt(g);g.games+=gonkN();g.log=[`${new Date().toLocaleString()}: learned ${AIN.P}'s upgrade #${bv} and re-tested: ${Math.round(before*100)}% → ${Math.round(g.wt*100)}%`,...(g.log||[])].slice(0,15);saveGonk();renderGonk();continue}
     if(++gr%5===0){await sideRound('G');saveGonk();renderGonk();continue}
     const seed=(Date.now()%1e9)|0,R=rng(seed);const {y,note}=gonkMutate(g,R);if(!note.length||!gonkLegal(y)){await tick();continue}
     const s2=await labSeq(y,g,seed+1,stop,'G');if(!s2)break;const ok=s2.ok;if(y.ins)cgUpd(g,y.ins,y.outs,s2.d);
     g.tried++;g.games+=Math.round(s2.n*2*2.4);
-    if(ok){g.L=y.L;g.list=y.list;g.kept++;if(g.side)sideLegal(g);teamSync();g.wt=await gonkWt(g);g.log=[`${new Date().toLocaleString()}: ${note.join('; ')} (won ${(s2.d*100).toFixed(1)} points more often)`,...(g.log||[])].slice(0,15)}
+    if(ok){g.L=y.L;g.list=y.list;g.kept++;if(g.side)sideLegal(g);teamSync();g.wt=await gonkWt(g);g.games+=gonkN();g.log=[`${new Date().toLocaleString()}: ${note.join('; ')} (won ${(s2.d*100).toFixed(1)} points more often)`,...(g.log||[])].slice(0,15)}
     saveGonk();renderGonk()}
   }finally{GK.on=false;renderGonk();if(GK.restart){GK.restart=0;setTimeout(gonkLoop,0)}}}
 function renderGonk(){botStats();homeLive();const b=$('#gonkBox');if(!b)return;const x=S.gonk;
