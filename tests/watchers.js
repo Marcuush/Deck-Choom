@@ -28,7 +28,7 @@ module.exports = { watch: (N)=>{const g=window.__T.g;const V={};const bad=(k,m)=
    if(blocked&&!t.spent)B('blocker-not-spent',cn(t))}
    const inU=p.field.includes(u),inT=o.field.includes(t);
    const a=Math.max(0,ap+(u.fpw||0)+(u.f.msl&&t.leg?2:0)),d=Math.max(0,eff(t)+(t.fpw||0)+(t.f.msl&&u.leg?2:0));const tG=t.gl?t.gl.length:0,uG=u.gl?u.gl.length:0;
-   const special0=u.f.jc||t.f.jc||u.f.mz||t.f.mz||p.so||o.so||u.f.prot||t.f.prot||t.inv||u.inv||p.field.some(x=>x.f.jmf)||o.field.some(x=>x.f.jmf)||(o.hand||[]).some(c=>fx(c).ro)||(p.hand||[]).some(c=>fx(c).ro);
+   const special0=u.f.jc||t.f.jc||u.f.mz||t.f.mz||p.so||o.so||u.f.prot||t.f.prot||t.inv||u.inv||p.field.some(x=>x.f.jmf)||o.field.some(x=>x.f.jmf)||[p,o].some(q=>q.L.some(l=>l.up&&!l.gone&&l.f&&l.f.jmf))||(o.hand||[]).some(c=>fx(c).ro)||(p.hand||[]).some(c=>fx(c).ro);
    const r=window.__fi(p,o,u,t,ap,blocked);
    if(!p.sim){const tOut=!o.field.includes(t),uOut=!p.field.includes(u);
     const special=special0||u.f.jc||t.f.jc||u.f.mz||t.f.mz||p.so||o.so||u.f.prot||t.f.prot||t.inv||u.inv||p.field.some(x=>x.f.jmf)||o.field.some(x=>x.f.jmf);
