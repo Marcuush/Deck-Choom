@@ -21,6 +21,8 @@ const F = { key: path.join(DIR, 'blackwall-key.txt'), state: path.join(DIR, 'bla
 const APP_URL = 'https://raw.githubusercontent.com/marcuush/deck-choom/main/src/index.html';
 // the API key may only work from the site's address, so every Google call says it comes from there
 const REFERER = 'https://marcuush.github.io/';
+// this runner's id, kept in its folder, so a restart here is not mistaken for a second BLACKWALL
+const RID = (() => { const f = path.join(DIR, 'blackwall-id.txt'); try { const t = fs.readFileSync(f, 'utf8').trim(); if (t) return t } catch (e) { } const t = require('crypto').randomBytes(8).toString('hex'); try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(f, t) } catch (e) { } return t })();
 const OFFLINE = flag('offline'), MINUTES = +opt('minutes') || 0;
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n));
@@ -116,17 +118,19 @@ async function openPage(ai) {
   if (!OFFLINE) await loadKey(); else log('Offline: training and saving on this computer only. Nothing is published.');
   if (!OFFLINE) {
     await idToken();
+    // only one BLACKWALL at a time: block on a fresh heartbeat from the app or from a runner in another folder (a restart in this folder is fine)
     const hb = await getDoc(`data/users/${KEY.u}/trainer`).catch(() => null);
-    if (hb && hb.on && !hb.r && Date.now() - (hb.at || 0) < 10 * 60e3 && !flag('force')) {
-      console.log('\nAnother BLACKWALL (the app with "This computer is BLACKWALL" ticked) checked in less than 10 minutes ago.\nUntick that box in the app first, so the two do not overwrite each other, then start the runner again.\n(Or start with --force.)'); process.exit(1)
+    if (hb && hb.on && hb.id !== RID && Date.now() - (hb.at || 0) < 10 * 60e3 && !flag('force')) {
+      console.log(hb.r ? '\nAnother BLACKWALL runner (in another folder or on another computer) checked in less than 10 minutes ago.\nStop that one first, so the two do not overwrite each other, then start this one again.\n(Or start with --force.)'
+        : '\nAnother BLACKWALL (the app with "This computer is BLACKWALL" ticked) checked in less than 10 minutes ago.\nUntick that box in the app first, so the two do not overwrite each other, then start the runner again.\n(Or start with --force.)'); process.exit(1)
     }
   }
   const st0 = await startState(); log('Starting from ' + st0.from + (st0.s.ai ? ` (V${(st0.s.ai.kept | 0) + 1}, ${fmt(st0.s.ai.games | 0)} games)` : '') + '.');
-  let pub = st0.s.pub | 0, last = st0.s, lastSig = '';
+  let pubWarn = -1, pub = st0.s.pub | 0, last = st0.s, lastSig = '';
   appText = await appSource(); await openPage(st0.s.ai);
   const tStart = Date.now(); let t0 = Date.now(), g0 = null, lastHB = 0, lastApp = Date.now(), stopping = false;
   const snap = async () => { if (!page) return null; try { return await page.evaluate(() => window.dcRunner.get()) } catch (e) { return null } };
-  const beat = async (on, st) => { if (OFFLINE) return; try { await setDoc(`data/users/${KEY.u}/trainer`, { at: Date.now(), v: 1, g: st ? st.games : (last.ai && last.ai.games) | 0, k: st ? st.kept : (last.ai && last.ai.kept) | 0, t: st ? st.tried : (last.ai && last.ai.tried) | 0, on, r: 1 }) } catch (e) { log('Heartbeat failed:', e.message) } };
+  const beat = async (on, st) => { if (OFFLINE) return; try { await setDoc(`data/users/${KEY.u}/trainer`, { at: Date.now(), v: 1, g: st ? st.games : (last.ai && last.ai.games) | 0, k: st ? st.kept : (last.ai && last.ai.kept) | 0, t: st ? st.tried : (last.ai && last.ai.tried) | 0, on, r: 1, id: RID }) } catch (e) { log('Heartbeat failed:', e.message) } };
   const save = st => { last = { v: 1, ai: st.ai, pub, at: Date.now() }; writeState(last) };
   const quit = async () => { if (stopping) return; stopping = true; const st = await snap(); if (st && st.ai) save(st); await beat(false, st); log('Progress saved. BLACKWALL stopped.'); try { await browser.close() } catch (e) { } process.exit(0) };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
@@ -140,7 +144,7 @@ async function openPage(ai) {
     const rate = (st.games - g0) / Math.max(1, (Date.now() - t0) / 1000);
     log(`V${st.kept + 1} · ${fmt(st.games)} games · ${Math.round(rate)} games/s · ${st.tried} changes tested · ${st.workers} workers`);
     if (!OFFLINE && st.kept > pub) {
-      try { const W = await page.evaluate(() => window.dcRunner.brain()); if (W && W.length < 150000) { await setDoc('blackwall/brain', { W, kept: st.kept, games: Math.min(1e12, st.games), at: Date.now(), v: 1 }); pub = st.kept; save(st); log(`Published BLACKWALL V${st.kept + 1}.`) } }
+      try { const W = await page.evaluate(() => window.dcRunner.brain()); if (!W || W.length >= 150000) { if (pubWarn !== st.kept) { pubWarn = st.kept; log(`Could not publish V${st.kept + 1}: the brain is ${W ? 'too big (' + W.length + ' characters, the limit is 150000)' : 'not valid'}.`) } } else { await setDoc('blackwall/brain', { W, kept: st.kept, games: Math.min(1e12, st.games), at: Date.now(), v: 1 }); pub = st.kept; save(st); log(`Published BLACKWALL V${st.kept + 1}.`) } }
       catch (e) { log('Publishing failed:', e.message) }
     }
     if (!OFFLINE && Date.now() - lastHB > 2 * 60e3) { lastHB = Date.now(); await beat(true, st) }
