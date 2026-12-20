@@ -62,10 +62,22 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
   const fresh = async () => { const q = await b.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.addInitScript(() => { localStorage.setItem('dcAuto', '0') }); await q.goto('file://' + file); await q.waitForTimeout(2500); return q };
   let WR, PK; try { WR = await (await fresh()).evaluate(WATCH.watch, WN) } catch (e) { WR = { error: e.message } }
   try { PK = await (await fresh()).evaluate(WATCH.peek, PN) } catch (e) { PK = { error: e.message } }
+  // every page: open it on a phone-sized screen (owner tools unlocked) and fail on any page error or console error
+  let AP; try { const q = await b.newPage({ viewport: { width: 390, height: 844 } }), ce = [];
+    q.on('pageerror', e => ce.push('page error: ' + e.message));
+    q.on('console', m => { const t = m.text(); if (m.type() === 'error' && !/Failed to load resource|URL scheme "file" is not supported/.test(t)) ce.push(t) });
+    await q.addInitScript(() => { localStorage.setItem('dcAuto', '0'); localStorage.setItem('dcOwner', '1') });
+    await q.goto('file://' + file); await q.waitForTimeout(2500);
+    const V = await q.evaluate(() => window.__T.g('VIEWS')), bad = [];
+    for (const v of V) { const n0 = ce.length; await q.evaluate(v => { location.hash = '#' + v }, v); await q.waitForTimeout(200);
+      const r = await q.evaluate(v => { const s = document.getElementById(v); return { on: !!s && s.classList.contains('on'), len: s ? s.innerText.trim().length : 0 } }, v);
+      if (!r.on || r.len < 20) bad.push(v + ' did not show'); for (const e of ce.slice(n0)) bad.push(v + ': ' + e) }
+    AP = { n: V.length, bad }; await q.close() } catch (e) { AP = { error: e.message } }
   await p.waitForTimeout(1500); await b.close();
   const D = R.D, res = [];
   const chk = (id, pass, extra) => res.push({ id, pass: !!pass, extra });
   chk('smoke-load', true); chk('smoke-play', R.play === true, R.play); chk('smoke-pages', R.pages === true, R.pages);
+  chk('all-pages', AP && AP.n > 25 && AP.bad && !AP.bad.length, JSON.stringify(AP).slice(0, 300));
   chk('smoke-games', D.games === 120 && D.turns > 1000, D.turns + ' turns');
   for (const r of RULES) {
     const v = r.check;
