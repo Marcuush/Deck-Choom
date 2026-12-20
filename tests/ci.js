@@ -9,6 +9,10 @@ if (i < 0) { console.log('FAIL: could not find the app start-up code'); process.
 const test = src.slice(0, i) + 'renderAll();\nwindow.__T={S,g:(n)=>eval(n)};\n}' + src.slice(i + 'renderAll();\n}'.length);
 const file = path.join(os.tmpdir(), 'deck-choom-test.html'); fs.writeFileSync(file, test);
 const RULES = require('./rules.json');
+const CARDS = require('./card-cases.js');
+const WATCH = require('./watchers.js');
+// more games on the nightly run (set by .github/workflows/checks.yml)
+const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES || 150;
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message));
@@ -40,6 +44,11 @@ const RULES = require('./rules.json');
     try { for (const v of ['home', 'owned', 'build', 'decks', 'lab', 'rules']) { location.hash = '#' + v } out.pages = true } catch (e) { out.pages = 'error: ' + e.message }
     return out
   });
+  let CR; try { CR = await p.evaluate(CARDS) } catch (e) { CR = { error: e.message } }
+  // the watchers patch the engine, so they run on a fresh page each
+  const fresh = async () => { const q = await b.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.addInitScript(() => { localStorage.setItem('dcAuto', '0') }); await q.goto('file://' + file); await q.waitForTimeout(2500); return q };
+  let WR, PK; try { WR = await (await fresh()).evaluate(WATCH.watch, WN) } catch (e) { WR = { error: e.message } }
+  try { PK = await (await fresh()).evaluate(WATCH.peek, PN) } catch (e) { PK = { error: e.message } }
   await p.waitForTimeout(1500); await b.close();
   const D = R.D, res = [];
   const chk = (id, pass, extra) => res.push({ id, pass: !!pass, extra });
@@ -53,6 +62,10 @@ const RULES = require('./rules.json');
     else pass = D[v] === 0;
     chk(r.id, pass, v in D ? D[v] + ' problems in ' + D.turns + ' turns' : '');
   }
+  for (const k in CR) chk('card-' + k, CR[k] === true, String(CR[k]));
+  chk('live-rule-checker', !D.rk, (D.rk || 0) + ' problems in ' + D.turns + ' turns');
+  chk('watch-moves', WR && WR.n >= Math.min(WN, 400) && WR.V && !Object.keys(WR.V).length, JSON.stringify(WR && (WR.V || WR.error)).slice(0, 300));
+  chk('no-peeking', PK && PK.checked > 50 && PK.diff && !PK.diff.length, JSON.stringify(PK).slice(0, 300));
   if (errs.length) chk('no-page-errors', false, errs.slice(0, 3).join(' | ')); else chk('no-page-errors', true);
   for (const r of res) console.log((r.pass ? 'PASS ' : 'FAIL ') + r.id + (r.extra && !r.pass ? '  (' + r.extra + ')' : ''));
   const bad = res.filter(r => !r.pass).length;
