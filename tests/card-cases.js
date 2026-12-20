@@ -122,6 +122,8 @@ module.exports = ()=>{const g=window.__T.g,S=window.__T.S,out={};
  {const a=P(),o=P();link(a,o);const j=L(a,"Jackie Welles: Mama's Favorite",{up:false});const u=U(a,'Animals Wrecker');a.left=1;g('kill')(a,u,o);t2.jmfDown=!a.field.includes(u)&&!j.gone}
  // Overtime: the first player to hold more Gigs wins at that moment, even if the rival catches up later in the turn
  {const a=P(),o=P();link(a,o);a.ot=o.ot=1;G(a,[[6,3],[6,4]]);G(o,[[6,2],[6,5],[6,6]]);const u=U(a,'Animals Wrecker');g('stealGigs')(a,o,1,u,9);const w1=a.otW===1;o.g.push(a.g.pop());g('gigSet')(o,a);t2.otNow=w1&&!o.otW}
+ // ...also when the Gig comes from a roll
+ {const a=P(),o=P();link(a,o);a.ot=o.ot=1;G(a,[[6,3],[6,4]]);G(o,[[6,2],[6,5]]);g('gainGig')(a,6,g('rng')(3));t2.otRoll=a.otW===1&&a.gigs===3}
  // outside Overtime nothing is decided mid-turn
  {const a=P(),o=P();link(a,o);G(a,[[6,3],[6,4]]);G(o,[[6,2],[6,5],[6,6]]);const u=U(a,'Animals Wrecker');g('stealGigs')(a,o,1,u,9);g('stealGigs')(a,o,1,u,9);t2.otOff=!a.otW&&a.gigs===4}
  return Object.assign(t,t2)};

@@ -1468,7 +1468,7 @@ function player(d,r,W,noMull){
   return {W:Wp,Wb:Wp,ctl,lib,hand,trash:[],ed:0,L:shuf(d.L.map(c=>({c,f:fx(c),up:false,spent:false,gone:false})),r),field:[],gigs:0,g:[],fixer:DICE.slice()};
 }
 const SC=p=>p.g.reduce((a,x)=>a+x.v,0),scEven=p=>p.g.length>0&&SC(p)%2===0,n8=p=>p.g.filter(x=>x.v>=8).length;
-let GID=0;function gainGig(p,d,r){p.g.push({s:d,v:1+(r()*d|0),id:++GID});p.gigs=p.g.length}
+let GID=0;function gainGig(p,d,r){p.g.push({s:d,v:1+(r()*d|0),id:++GID});if(p.opp)gigSet(p,p.opp);else p.gigs=p.g.length}
 // Kerry Eurodyne (Axe, Attitude, Audience): may reroll the Gig die just rolled; a min or max roll draws 1 (3 on a d20)
 function kerryRoll(p,r,auto,re){if(!p.L.some(l=>l.up&&!l.gone&&l.f.kaa))return;const x=p.g[p.g.length-1];if(!x)return;if(auto?x.v<x.s/2:re){x.v=1+(r()*x.s|0);LG(p,`Kerry Eurodyne rerolls it: ${x.v}`)}if(x.v===1||x.v===x.s){const n=x.s===20?3:1;draw(p,n);LG(p,`Kerry Eurodyne: draw ${n}`)}}
 // in Overtime the first player to hold more Gigs than the rival (the majority) wins at that moment, even mid-turn
