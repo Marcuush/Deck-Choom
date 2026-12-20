@@ -30,7 +30,7 @@ Keep the computer from sleeping (Windows: Settings › System › Power › Slee
 
 ## Good to know
 
-- **Files in the folder:** `blackwall-key.txt` (the key: keep it private, it acts as your account; if it leaks, sign out on every device to cancel it), `blackwall-state.json` (progress, with a `.bak` copy), `blackwall-app.html` (the app copy it runs), `blackwall-id.txt` (tells a restart apart from a second runner).
+- **Files in the folder:** `blackwall-key.txt` (the key: keep it private, it acts as your account; if it leaks, cancel it in Firebase › Authentication › Users by disabling your account and enabling it again, then sign in again on your devices; signing out alone does not cancel it), `blackwall-state.json` (progress, with a `.bak` copy), `blackwall-app.html` (the app copy it runs), `blackwall-id.txt` (tells a restart apart from a second runner).
 - **App updates:** it downloads the latest app from GitHub at start and checks again every 6 hours, so rules fixes reach BLACKWALL without you doing anything.
 - **Lessons from a sync file:** drop a Deck Choom sync file into the `lessons` folder. BLACKWALL tests it and adopts it only if it clearly wins, as before.
 - **Try it without the account:** `node blackwall-runner.js --offline` trains and saves on this computer only and publishes nothing.
