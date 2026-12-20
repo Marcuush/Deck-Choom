@@ -1580,7 +1580,9 @@ if(l.f.cg){let n=l.f.cg;const top=p.lib.splice(Math.max(0,p.lib.length-5));let e
 // the defender may react to an attack by Calling a Legend, once per turn, paying 1 from what it left unspent
 function rxCall(me,att){if(!me.W.rCall||me.rcT||me.callT||me.left<1)return;const down=me.L.filter(l=>!l.up&&!l.gone);if(!down.length)return;me.left--;me.rcT=1;const l=down[(me.lib.length+me.hand.length)%down.length];doCall(me,att,l,1)}
 // fair what-if for the rest of this turn: copy the board (our deck reshuffled, rival hand unknown), apply a choice, play the turn out with quick play, judge the board
-function turnSim(p,o,lr,pre,Y0){const P=cloneSide(p),Q=cloneSide(o,1);P.sim=Q.sim=1;shuf(P.lib,lr);Q.hand=[];Q.lib=[];Q.W={...p.W,look:0,lkA:0};P.W={...p.W,look:0,lkA:0};P.Wb=Q.Wb=null;
+// the rival's face-down Legends stay unknown on a look-ahead copy: a Call in reaction then does nothing (no peeking at which Legend it is)
+const hideL=Q=>{Q.L=Q.L.map(l=>l.up||l.gone?l:{c:UNKL,f:{},up:false,spent:l.spent,gone:false})};
+function turnSim(p,o,lr,pre,Y0){const P=cloneSide(p),Q=cloneSide(o,1);P.sim=Q.sim=1;shuf(P.lib,lr);Q.hand=[];Q.lib=[];hideL(Q);Q.W={...p.W,look:0,lkA:0};P.W={...p.W,look:0,lkA:0};P.Wb=Q.Wb=null;
   pre(P,Q);const Y=Y0?{...Y0,noLook:1}:{money:P.ed+P.L.filter(l=>!l.spent&&!l.gone&&(!l.up||l.c.sell!==false)).length,paidCalls:0,noLook:1};if(!Y0)mainPhase(P,Q,lr,Y);attackPhase(P,Q,Y);endPhase(P,Q,Y);return evalLearn(P,Q,p.W.EV||EVW)}
 // which card to sell: try the 3 most likely candidates and keep the one that leaves the best board
 function sellLook(p,o,r,sc){const lr=rng((p.ed*7919+p.hand.length*104729+(p.tn||0)*31)|0);const KV=new Map(),kv=c=>{let v=KV.get(c);if(v===undefined){v=value(p,o,c)-(c.cost??0)*.3;KV.set(c,v)}return v};const cand=sc.slice().sort((a,b)=>kv(a)-kv(b)).filter((c,i,a)=>a.findIndex(x=>x.k===c.k)===i).slice(0,3);if(cand.length<2)return cand[0];
@@ -1820,7 +1822,7 @@ function pickAttack(p,o,X){if(!p.field.some(u=>!u.lag&&!u.spent&&!u.f.noatk))ret
   for(const st of p.W.ordP?APLANS.concat([{ordA:1}]):APLANS){let v=0;for(let m=0;m<(p.W.dN||DEEPN);m++)v+=rollout(p,o,X,base+m*7717,(P,Q,Y)=>{const w=P.W;P.W={...w,...st};attackPhase(P,Q,Y);P.W=w;endPhase(P,Q,Y)});if(v>bv){bv=v;best=st}}return best}
 function lookFirst(p,o,X,op0){if(p.W.look>=3&&!p.W.noDP&&(X.dp=(X.dp||0)+1)<=(p.W.dK||2))return lookDeep(p,o,X);const op=(op0||options(p,o,X)).slice(0,1+Math.min(2,p.W.look));if(op.length<2)return op[0]||null;if(p.W.lkS&&op[0].s>=op[1].s*p.W.lkS)return op[0];
   const lr=rng((p.ed*7919+p.hand.length*104729+(p.tn||0)*31+X.money)|0);let best=null,bv=-1e9;
-  for(const x of op){const P=cloneSide(p),Q=cloneSide(o,1);P.sim=Q.sim=1;shuf(P.lib,lr);Q.hand=[];Q.lib=[];Q.W={...p.W,look:0,lkA:0};P.W={...p.W,look:0,lkA:0};const Y={...X,noLook:1};
+  for(const x of op){const P=cloneSide(p),Q=cloneSide(o,1);P.sim=Q.sim=1;shuf(P.lib,lr);Q.hand=[];Q.lib=[];hideL(Q);Q.W={...p.W,look:0,lkA:0};P.W={...p.W,look:0,lkA:0};const Y={...X,noLook:1};
     const xi=x.solo?{solo:P.L[p.L.indexOf(x.solo)]}:{c:x.c};
     doPlay(P,Q,xi,Y,lr);mainPhase(P,Q,lr,Y);attackPhase(P,Q,Y);endPhase(P,Q,Y);
     // the rival's visible board strikes back (their hand stays unknown, so they play no new cards)
