@@ -14,7 +14,7 @@ module.exports = ()=>{const g=window.__T.g,S=window.__T.S,t={};
  T('iaDraw',()=>{const a=P(),o=P();link(a,o);G(a,[[10,5]]);DP(a,o,'Industrial Assembly');return a.g[0].v===9&&a.hand.length===1});
  // Carnage at the Colosseum: -1 per friendly 8+ Gig (min 1); defeat a rival Unit with less power than a friendly Unit
  T('carnCost',()=>{const a=P(),o=P();link(a,o);const c=C('Carnage at the Colosseum');G(a,[[10,8],[12,9]]);const c2=g('pCost')(a,c,o);G(a,[[10,8],[12,9],[12,10],[12,11],[12,12],[20,20]]);return c2===Math.max(1,(c.cost)-2)&&g('pCost')(a,c,o)===1});
- T('carnKill',()=>{const a=P(),o=P();link(a,o);U(a,'Animals Wrecker');const big=U(o,'Pepe Najarro: Working Doubles'),sm=U(o,'Swordwise Huscle');const m=g('eff')(a.field[0]);g('play')(a,o,C('Carnage at the Colosseum'),R());return g('eff')(big)>=m?(o.field.includes(big)&&!o.field.includes(sm)):!o.field.includes(big)||!o.field.includes(sm)});
+ T('carnKill',()=>{const a=P(),o=P();link(a,o);U(a,'Animals Wrecker');const big=U(o,'MaxTac AV',{p:12}),sm=U(o,'Swordwise Huscle');const m=g('eff')(a.field[0]);g('play')(a,o,C('Carnage at the Colosseum'),R());const eb=g('eff')(big),es=g('eff')(sm);return eb>=m&&es<m&&o.field.includes(big)&&!o.field.includes(sm)&&o.field.length===1});
  // Octant: -1 per friendly 8+ Gig, min 1
  T('octant',()=>{const a=P(),o=P();link(a,o);const c=C('Octant');G(a,[[10,8]]);return g('pCost')(a,c,o)===c.cost-1});
  // Adrenaline Converter: Adrenaline only if a rival has 2+ more Gigs
