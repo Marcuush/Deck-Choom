@@ -116,4 +116,14 @@ module.exports = ()=>{const g=window.__T.g,S=window.__T.S,out={};
  {const a=P(),o=P();link(a,o);a.trash=Array.from({length:9},()=>C('Swordwise Huscle'));t2.tto=g('pCost')(a,C('Trauma Team Operatives'),o)===1}
  // the live rule checker catches an illegal attack (a Unit with Lag) and logs it
  {const a=P(),o=P();link(a,o);g('RKLOG=[]');const u=U(a,'Swordwise Huscle',{lag:true});G(o,[[6,2]]);g('doAtk')(a,o,u,3,'gig',{money:0});t2.rkCatch=g('RKLOG').length===1&&/Lag/.test(g('RKLOG')[0]);g('RKLOG=[]')}
+ // Jackie Welles (Mama's Favorite) as a face-up Legend: pay 1, the Legend is defeated instead and leaves the game
+ {const a=P(),o=P();link(a,o);const j=L(a,"Jackie Welles: Mama's Favorite");const u=U(a,'Animals Wrecker');a.left=1;g('kill')(a,u,o);t2.jmfLeg=a.field.includes(u)&&j.gone===true&&a.left===0}
+ // ...and not when it is face down
+ {const a=P(),o=P();link(a,o);const j=L(a,"Jackie Welles: Mama's Favorite",{up:false});const u=U(a,'Animals Wrecker');a.left=1;g('kill')(a,u,o);t2.jmfDown=!a.field.includes(u)&&!j.gone}
+ // Overtime: the first player to hold more Gigs wins at that moment, even if the rival catches up later in the turn
+ {const a=P(),o=P();link(a,o);a.ot=o.ot=1;G(a,[[6,3],[6,4]]);G(o,[[6,2],[6,5],[6,6]]);const u=U(a,'Animals Wrecker');g('stealGigs')(a,o,1,u,9);const w1=a.otW===1;o.g.push(a.g.pop());g('gigSet')(o,a);t2.otNow=w1&&!o.otW}
+ // ...also when the Gig comes from a roll
+ {const a=P(),o=P();link(a,o);a.ot=o.ot=1;G(a,[[6,3],[6,4]]);G(o,[[6,2],[6,5]]);g('gainGig')(a,6,g('rng')(3));t2.otRoll=a.otW===1&&a.gigs===3}
+ // outside Overtime nothing is decided mid-turn
+ {const a=P(),o=P();link(a,o);G(a,[[6,3],[6,4]]);G(o,[[6,2],[6,5],[6,6]]);const u=U(a,'Animals Wrecker');g('stealGigs')(a,o,1,u,9);g('stealGigs')(a,o,1,u,9);t2.otOff=!a.otW&&a.gigs===4}
  return Object.assign(t,t2)};
