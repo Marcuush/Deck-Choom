@@ -132,4 +132,11 @@ module.exports = ()=>{const g=window.__T.g,S=window.__T.S,t={};
  // Westbrook Netrunner: rival Legends can't steal friendly Gigs with value less than their power
  // Sasha Yakovleva: defeated -> a rival discards 1
  T('sashaDef',()=>{const a=P(),o=P();link(a,o);const l=L(a,"Sasha Yakovleva: Won't Let You Down");const u={c:l.c,p:0,f:{...l.f},leg:1,gl:[],gear:0,lag:false,spent:false};a.field.push(u);o.hand=[C('Floor It')];g('kill')(a,u,o);return o.hand.length===0});
+ // Goro Takemura (Vengeful Bodyguard): when a friendly Unit uses Blocker, you may discard 1 to draw 1
+ T('gvbBlk',()=>{const a=P(),o=P();link(a,o);o.human=1;L(o,'Goro Takemura: Vengeful Bodyguard');const junk=C('Secondhand Bombus');o.hand=[junk];g('PQ={ans:[0],i:0,need:null}');try{g('gvbBlk')(o,a)}finally{g('PQ=null')}return o.trash.includes(junk)&&o.hand.length===1});
+ T('gvbNo',()=>{const a=P(),o=P();link(a,o);o.human=1;L(o,'Goro Takemura: Vengeful Bodyguard');const junk=C('Secondhand Bombus');o.hand=[junk];g('PQ={ans:[-1],i:0,need:null}');try{g('gvbBlk')(o,a)}finally{g('PQ=null')}return o.hand[0]===junk&&o.trash.length===0});
+ // Tyger's Whisper: Call a Legend for free when played
+ T('tyger',()=>{const a=P(),o=P();link(a,o);const l=L(a,'Viktor Vektor: Sit Down and Relax',{up:false});DP(a,o,"Tyger's Whisper",2);return l.up});
+ // Westbrook Netrunner: until your next turn, rival Legends can't steal friendly Gigs below their power
+ T('westbrook',()=>{const a=P(),o=P();link(a,o);DP(a,o,'Westbrook Netrunner');G(a,[[6,3],[12,9]]);const v={c:C('V: Corporate Exile'),p:6,f:{},leg:1,gl:[],gear:0};o.field.push(v);g('stealGigs')(o,a,2,v,6);return o.g.length===1&&o.g[0].v===9});
  return t};
