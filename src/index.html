@@ -832,7 +832,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.20-1'; // bump on every change: date plus a number
+const APPV='2026.12.20-2'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
@@ -2145,7 +2145,8 @@ async function poolStep(cur,seed){S.ai.poolT=Date.now();await poolUp();let snap;
     S.ai.last={t:Date.now(),txt:`Learned from another player's DAEMON. Its brain beat this one in ${Math.round(s2*1000)/10}% of games.`};
     S.ai.log=[`${new Date().toLocaleString()}: adopted another player's DAEMON brain from the shared pool; it beat the previous AI ${Math.round(s2*1000)/10}% of games`,...(S.ai.log||[])].slice(0,12)}}
   saveAI();renderTrain()}
-const BASEV=5;
+// BASEV 6 (2026-12-20): the rules fixes changed how games play out, so every DAEMON and BLACKWALL measures itself against the built-in AI again before its next improvement counts
+const BASEV=6;
 async function trainLoop(){if(TR.on)return;TR.on=true;TR.pool=TR.pool||trainPool();renderTrain();
   S.ai=S.ai||{W:{...W0},tried:0,kept:0,games:0,log:[],vsBase:.5};
   // the built-in AI it is checked against changes when the app gets a play upgrade: measure the current AI against the new one again, or every change would fail the final check
@@ -3879,7 +3880,6 @@ function renderMatches(){const b=$('#matchBox');if(!b)return;S.matches=S.matches
       if(g[k]!=null)exp+=g[k]}
     MC={g,exp};renderMatches()}}
 function renderAll(){applyAI();stats();renderList();renderOwned();renderStarters();renderDecks();renderTourn();renderTrain();renderLab();renderGonk();renderPBAll();renderEditor();renderReplay();renderMatches();renderVid();route()}
-renderAll();
 // what the BLACKWALL runner can call (only when it set window.DC_RUNNER before the page loaded)
 if(RUNNER)window.dcRunner={
   start(ai){if(ai&&ai.W)S.ai=ai;applyAI();if(!TR.on)trainLoop();return true},
@@ -3887,6 +3887,7 @@ if(RUNNER)window.dcRunner={
   get(){const a=S.ai||{};return {ai:S.ai,on:TR.on,games:a.games|0,kept:a.kept|0,tried:a.tried|0,workers:(SIMW.P||[]).filter(x=>x.ok).length,appv:APPV}},
   brain(){const W=S.ai&&poolClean(S.ai.W);return W?JSON.stringify(W):null},
   lesson(W,label){if(!S.ai||!W)return false;S.ai.lessonQ={W,label:String(label||'a sync file').slice(0,80)};return true}};
+renderAll();
 }
 </script>
 <div id="camPop" role="dialog" aria-modal="true" aria-label="Camera" hidden><div class="cambox"><video id="camV" playsinline muted autoplay></video><p class="small" id="camMsg">Lay the cards face up with the names visible. Snap as many photos as you like.</p><div class="bar"><button id="camSnap">Snap</button><button class="ghost" id="camDone" disabled>Scan 0 photos</button><button class="ghost" id="camX">Cancel</button></div></div></div>

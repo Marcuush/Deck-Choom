@@ -774,6 +774,7 @@ header .bleg{flex-wrap:wrap!important}header #sLeg,header #sLegG{display:flex!im
     <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="trOn"> This computer is BLACKWALL</label>
     <div id="bwRulesBar" hidden><p class="small">Firebase rules for BLACKWALL and the visitor counter, with your account id already filled in. Paste them into Firebase › Firestore Database › Rules and tap Publish.</p><div class="bar"><button class="ghost" id="bwRules">Copy Firebase rules</button><span class="small" id="bwRulesMsg"></span></div><textarea id="bwRulesTxt" readonly rows="8" style="width:100%;font:12px/1.4 ui-monospace,monospace"></textarea></div>
     <p class="small" id="trStat"></p>
+    <div id="bwKeyBar" hidden><p class="small"><b>Faster: the BLACKWALL runner.</b> Instead of this window, the runner trains BLACKWALL in the background on that computer, with no browser window, on every core and without CHROMESMITH and GONK sharing them. It saves and publishes like this window does. Setup steps are in <code>tools/BLACKWALL-RUNNER.md</code> in the app's GitHub repository. It needs this runner key once. The key lets the runner act as your account, so keep it private, like a password. If it ever leaks, sign out on every device to cancel it.</p><div class="bar"><button class="ghost" id="bwKey">Copy runner key</button><span class="small" id="bwKeyMsg"></span></div><textarea id="bwKeyTxt" readonly rows="3" hidden style="width:100%;font:12px/1.4 ui-monospace,monospace"></textarea></div>
 
     <h3>5. Visitors</h3>
     <p class="muted">How many devices open the phone app, counted by a random id saved on each device (no names, emails or addresses). A device counts as signed in once it has signed in at least once. Your own unlocked devices are not counted, and the Claude version is not counted. Only your account can read this: sign in, and paste the rules from section 4 into Firebase once.</p>
@@ -831,7 +832,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.20-1'; // bump on every change: date plus a number
+const APPV='2026.12.20-2'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
@@ -847,6 +848,8 @@ const COL={Red:'var(--R)',Green:'var(--G)',Blue:'var(--B)',Yellow:'var(--Y)'};
 const RAR={common:0,uncommon:.3,rare:.6,epic:.9,legendary:1,secret:1,'nova rare':1};
 let S={cards:{},own:{},meta:[]};
 let db=null,uid=null;
+// BLACKWALL runner (tools/blackwall-runner.js): this page runs headless on the BLACKWALL computer and trains only BLACKWALL on every core; the runner saves and publishes
+const RUNNER=!!window.DC_RUNNER;
 
 const txt=v=>v==null?'':typeof v==='object'?String(v.name??v.display_name??v.label??v.code??''):String(v);
 const arr=v=>Array.isArray(v)?v.map(txt).filter(Boolean):v?[txt(v)]:[];
@@ -1042,7 +1045,7 @@ function fromOld(own){const p={};for(const k in own)p[k+'|']=own[k];return p}
 function saveLocal(){try{photosLocalSave()}catch(e){}try{if(Object.values(S.photos||{}).filter(v=>typeof v==='string').length>20)throw 0;localStorage.setItem('cpdo',JSON.stringify(S))}catch(e){try{localStorage.setItem('cpdo',JSON.stringify({...S,photos:Object.fromEntries(Object.entries(S.photos||{}).filter(([k,v])=>typeof v!=='string'))}))}catch(e2){}}}
 let wq=Promise.resolve(),timer=0,who='';
 let autoDone=false,cloudIn=false,cloudBusy=false;function autoOn(){try{return localStorage.getItem('dcAuto')!=='0'}catch(e){return true}}
-function autoStart(){if(autoDone||TRAINER_OTHER||(!autoOn()&&!isTrainer()))return;autoDone=true;setTimeout(()=>{if(!TR.on)trainLoop();setTimeout(()=>{if(!LAB.on)labLoop();setTimeout(()=>{if(!GK.on)gonkLoop()},800)},800)},1500)}
+function autoStart(){if(RUNNER)return;if(autoDone||TRAINER_OTHER||(!autoOn()&&!isTrainer()))return;autoDone=true;setTimeout(()=>{if(!TR.on)trainLoop();setTimeout(()=>{if(!LAB.on)labLoop();setTimeout(()=>{if(!GK.on)gonkLoop()},800)},800)},1500)}
 function autoHtml(){return `<label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" class="autoChk" ${autoOn()?'checked':''}> Train automatically when the app opens</label>`}
 document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList.contains('autoChk')){try{localStorage.setItem('dcAuto',e.target.checked?'1':'0')}catch(_){}document.querySelectorAll('.autoChk').forEach(c=>c.checked=e.target.checked)}});
 function acct(state){if(state==='saved'&&uid){try{localStorage.setItem('dcLastCloud',String(Date.now()))}catch(e){}}setTimeout(()=>{try{bkShow()}catch(e){}},0);if(state==='local')autoStart();setTimeout(()=>{const a=$('#acct');if(a)document.querySelectorAll('.hacct').forEach(h=>h.innerHTML=a.innerHTML)},0);const a=$('#acct');if(!a)return;if(state==='wait'){a.innerHTML='<span class="dotno"></span>Still connecting to your account… (a slow connection can take a while)';return}const nm=who?'Signed in as '+who:'Signed in with your Claude account';
@@ -1087,7 +1090,7 @@ setTimeout(()=>{if(!cloudIn&&!cloudBusy)autoStart()},20000);
 
 
 /* ---------- training computer: one always-on device trains the bots and saves them to this account; other devices stop training and pick up its results ---------- */
-var TRAINER_OTHER=false,trHB=0,trPull=0,trLock=null;function isTrainer(){try{return localStorage.getItem('dcTrainer')==='1'}catch(e){return false}}
+var TRAINER_OTHER=false,trHB=0,trPull=0,trLock=null;function isTrainer(){if(RUNNER)return true;try{return localStorage.getItem('dcTrainer')==='1'}catch(e){return false}}
 const TR_FRESH=15*60e3;
 async function trainerCheck(col){if(!col)return;clearInterval(trHB);clearInterval(trPull);TRAINER_OTHER=false;
   if(isTrainer()){const beat=()=>{const a=S.ai||{};col.doc('trainer').set({at:Date.now(),v:1,g:a.games|0,k:a.kept|0,t:a.tried|0,on:!!TR.on}).catch(()=>{});bwPublish()};beat();trHB=setInterval(beat,2*60e3);trWake();trNote();return}
@@ -1098,6 +1101,11 @@ async function trainerCheck(col){if(!col)return;clearInterval(trHB);clearInterva
 function bwLive(){const h=BW_HB;if(!h||!h.at)return '';const f=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n.toLocaleString();const fresh=Date.now()-h.at<TR_FRESH;
   return fresh?(h.on?`BLACKWALL is training now${h.g?`: ${f(h.g)} games`:''}`:'BLACKWALL is online but its training is paused'):`BLACKWALL last checked in ${ago(h.at)} (the computer may be asleep or the app closed)`}
 const BW_RULES="rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    // each signed-in person can read and write only their own data\n    match /data/users/{uid}/{doc=**} {\n      allow read, write: if request.auth != null && request.auth.uid == uid;\n    }\n    // shared DAEMON pool: switched off. Nobody can read or write it.\n    match /pool/{doc=**} {\n      allow read, write: if false;\n    }\n    // BLACKWALL: any signed-in app may read its brain; only the owner's account may publish it.\n    // The app's \"Copy Firebase rules\" button (Setup, section 6, on the BLACKWALL computer) fills in the id.\n    match /blackwall/brain {\n      allow read: if true;\n      allow write: if request.auth != null && request.auth.uid == 'OWNER_UID'\n        && request.resource.data.keys().hasOnly(['W', 'kept', 'games', 'at', 'v'])\n        && request.resource.data.W is string && request.resource.data.W.size() < 150000;\n    }\n    // visitor counter: any app may add its own random device id (nothing personal); only the owner's account may read the counts.\n    match /visits/{vid} {\n      allow read: if request.auth != null && request.auth.uid == 'OWNER_UID';\n      allow create, update: if vid.size() >= 8 && vid.size() <= 40\n        && request.resource.data.keys().hasOnly(['first', 'last', 'n', 'acct'])\n        && request.resource.data.first is int && request.resource.data.last is int\n        && request.resource.data.n is int && request.resource.data.acct is bool\n        && request.resource.data.last <= request.time.toMillis() + 600000;\n      allow delete: if false;\n    }\n  }\n}\n";
+// runner key: the account's Firebase refresh token plus the project's public web config, so tools/blackwall-runner.js can save and publish as the owner
+document.addEventListener('click',e=>{if(e.target.id!=='bwKey'||!uid)return;const m=$('#bwKeyMsg'),ta=$('#bwKeyTxt');let k='';
+  try{const C=window.FBCONF,u=window.firebase&&firebase.auth().currentUser;if(!C||!u||u.uid!==uid||!u.refreshToken)throw 0;k=btoa(JSON.stringify({v:1,u:uid,rt:u.refreshToken,k:C.apiKey,p:C.projectId,a:C.appId||''}))}catch(_){m.textContent='Sign in to the phone app first (More › Account).';return}
+  ta.value=k;ta.hidden=false;const fb=()=>{m.textContent='Copy is blocked here: select the key below and copy it.';ta.focus();ta.select()};
+  if(navigator.clipboard)navigator.clipboard.writeText(k).then(()=>m.textContent='Copied. Paste it when the runner asks for it.',fb);else fb()});
 document.addEventListener('click',e=>{if(e.target.id!=='bwRules'||!uid)return;const v=BW_RULES.replaceAll('OWNER_UID',uid),m=$('#bwRulesMsg');const fb=()=>{m.textContent='Copy is blocked here: select the text below and copy it.';const ta=$('#bwRulesTxt');if(ta){ta.focus();ta.select()}};if(navigator.clipboard)navigator.clipboard.writeText(v).then(()=>m.textContent='Copied. Paste it into Firebase › Firestore Database › Rules and tap Publish.',fb);else fb()});
 /* visitor counter (phone app only): one random id per device, at most one ping per 30 min, sent without signing in. Only the owner's account can read the counts. */
 function visPing(){try{const C=window.FBCONF;if(!C||!C.projectId||!C.apiKey||isOwner())return;const L=localStorage,now=Date.now();
@@ -1149,7 +1157,7 @@ async function trainerPullNow(col){const rd=async k=>{try{const d=await col.doc(
   try{applyAI()}catch(e){}saveLocal();try{botStats();homeLive();renderTrain();renderLab();renderGonk()}catch(e){}}
 async function trWake(){try{if(navigator.wakeLock&&isTrainer()&&document.visibilityState==='visible')trLock=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&isTrainer())trWake()});
-function trNote(){const rb=$('#bwRulesBar');if(rb){rb.hidden=!(uid&&window.FBCONF);const ta=$('#bwRulesTxt');if(ta&&uid)ta.value=BW_RULES.replaceAll('OWNER_UID',uid)}const cb=$('#trOn');if(cb)cb.checked=isTrainer();const e=$('#trStat');const a=S.ai||{};
+function trNote(){const kb=$('#bwKeyBar');if(kb)kb.hidden=!(uid&&window.FBCONF);const rb=$('#bwRulesBar');if(rb){rb.hidden=!(uid&&window.FBCONF);const ta=$('#bwRulesTxt');if(ta&&uid)ta.value=BW_RULES.replaceAll('OWNER_UID',uid)}const cb=$('#trOn');if(cb)cb.checked=isTrainer();const e=$('#trStat');const a=S.ai||{};
   const t=isTrainer()?(uid&&window.FBCONF?`On: this computer is BLACKWALL. It trains around the clock and publishes each improvement for every DAEMON to learn from${a.bwPub?` (last published: V${(a.bwPub|0)+1})`:''}.${a.lessonQ?` Waiting to test ${a.lessonQ.label} as a lesson.`:''}${a.lastImp?` Last imported lesson, ${a.lastImp.label}: ${a.lastImp.r==='kept'?'it won, so BLACKWALL adopted it':a.lastImp.r==='same'?'same brain as BLACKWALL, nothing to learn':'it did not beat BLACKWALL, so it was not used'} (${ago(a.lastImp.t)}).`:''}${a.bwErr?' Publishing is blocked: paste the BLACKWALL rules into Firebase (your account id is '+uid+').':''} Keep this window open and on screen, and stop the computer from sleeping.`:'On, but BLACKWALL can only publish from the phone app while signed in.'):`Off. ${bwLive()?bwLive()+'. ':''}This DAEMON checks BLACKWALL for a lesson every 30 minutes while it trains${window.FBCONF&&uid?'':' (from the copy of BLACKWALL that ships with the app)'}${a.bwTry?`: ${a.bwTry} tested, ${a.bwK||0} adopted`:''}.`;
   if(e)e.textContent=t;const n=$('#trHead');if(n)n.hidden=true;document.querySelectorAll('.nmP').forEach(x=>x.textContent=isTrainer()?'BLACKWALL':'DAEMON')}
 document.addEventListener('change',e=>{if(e.target.id!=='trOn')return;try{localStorage.setItem('dcTrainer',e.target.checked?'1':'0')}catch(_){}if(e.target.checked){TRAINER_OTHER=false;autoDone=false;autoStart();if(db&&uid)trainerCheck(db.collection('data/users/'+uid))}else{clearInterval(trHB);if(trLock)try{trLock.release()}catch(_){}trLock=null;if(db&&uid)db.collection('data/users/'+uid).doc('trainer').set({at:0,v:1}).catch(()=>{})}trNote()});
@@ -2035,7 +2043,7 @@ const NW=Math.max(1,Math.min(4,Math.floor((navigator.hardwareConcurrency||2)/2))
 // "Build my best deck" pauses the training bots while it runs, so it may use every core but one
 const NWB=Math.max(1,Math.min(8,(navigator.hardwareConcurrency||2)-1));
 // DAEMON is the main bot: it gets one more worker than the others, and on the BLACKWALL computer it may use every core but one
-const NWP=()=>isTrainer()?NWB:Math.min(NWB,NW+1);
+const NWP=()=>RUNNER?Math.max(1,Math.min(16,navigator.hardwareConcurrency||2)):isTrainer()?NWB:Math.min(NWB,NW+1);
 const SIMW={};const simFor=b=>SIMW[b]||(SIMW[b]=Array.from({length:b==='B'?NWB:b==='P'?NWP():NW},mkSim));
 const sleep=ms=>new Promise(z=>setTimeout(z,ms));
 // run chunks of games on the bot's workers in parallel; falls back to the page itself if workers can't start
@@ -2137,7 +2145,8 @@ async function poolStep(cur,seed){S.ai.poolT=Date.now();await poolUp();let snap;
     S.ai.last={t:Date.now(),txt:`Learned from another player's DAEMON. Its brain beat this one in ${Math.round(s2*1000)/10}% of games.`};
     S.ai.log=[`${new Date().toLocaleString()}: adopted another player's DAEMON brain from the shared pool; it beat the previous AI ${Math.round(s2*1000)/10}% of games`,...(S.ai.log||[])].slice(0,12)}}
   saveAI();renderTrain()}
-const BASEV=5;
+// BASEV 6 (2026-12-20): the rules fixes changed how games play out, so every DAEMON and BLACKWALL measures itself against the built-in AI again before its next improvement counts
+const BASEV=6;
 async function trainLoop(){if(TR.on)return;TR.on=true;TR.pool=TR.pool||trainPool();renderTrain();
   S.ai=S.ai||{W:{...W0},tried:0,kept:0,games:0,log:[],vsBase:.5};
   // the built-in AI it is checked against changes when the app gets a play upgrade: measure the current AI against the new one again, or every change would fail the final check
@@ -3871,6 +3880,13 @@ function renderMatches(){const b=$('#matchBox');if(!b)return;S.matches=S.matches
       if(g[k]!=null)exp+=g[k]}
     MC={g,exp};renderMatches()}}
 function renderAll(){applyAI();stats();renderList();renderOwned();renderStarters();renderDecks();renderTourn();renderTrain();renderLab();renderGonk();renderPBAll();renderEditor();renderReplay();renderMatches();renderVid();route()}
+// what the BLACKWALL runner can call (only when it set window.DC_RUNNER before the page loaded)
+if(RUNNER)window.dcRunner={
+  start(ai){if(ai&&ai.W)S.ai=ai;applyAI();if(!TR.on)trainLoop();return true},
+  stop(){TR.on=false;return true},
+  get(){const a=S.ai||{};return {ai:S.ai,on:TR.on,games:a.games|0,kept:a.kept|0,tried:a.tried|0,workers:(SIMW.P||[]).filter(x=>x.ok).length,appv:APPV}},
+  brain(){const W=S.ai&&poolClean(S.ai.W);return W?JSON.stringify(W):null},
+  lesson(W,label){if(!S.ai||!W)return false;S.ai.lessonQ={W,label:String(label||'a sync file').slice(0,80)};return true}};
 renderAll();
 }
 </script>
