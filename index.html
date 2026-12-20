@@ -184,6 +184,8 @@ header{padding-bottom:14px}
 .hcard{background:var(--card);border:1px solid var(--line);padding:14px 16px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
 .hcard h3{margin:0 0 6px}.hstat b{display:block;font:700 30px/1 "Chakra Petch",sans-serif;color:var(--y)}.hstat span{font-size:13px;color:var(--mute)}
 .hbar{height:6px;background:#22222e;margin-top:10px}.hbar i{display:block;height:100%;background:var(--cy)}
+@media (max-width:899px){body.is-play.px-live header{display:none}body.is-play.px-live #practice .pxhead p,body.is-play.px-live #practice>.pxhow{display:none}}
+.gline{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:14px}.gline+.hbar,.dl .hbar{margin-top:4px}.bpsc{margin:12px 0}
 .hact{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}.hh{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .hlist{list-style:none;padding:0;margin:6px 0 12px}.hlist li{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}.hlist b{color:var(--y)}
 #logoHome{display:block;line-height:0}#subnav[hidden]{display:none}
@@ -474,6 +476,7 @@ header .bleg{flex-wrap:wrap!important}header #sLeg,header #sLegG{display:flex!im
       <label class="small" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="bpDeep" style="min-height:auto"> Thorough search: tests twice as many decks with far more games. Can take an hour or more on a phone.</label>
       <div class="bar"><button class="ghost" id="bpReset" type="button">Clear settings</button></div></details>
     <div class="bar"><button id="go">Build and simulate</button></div>
+    <div id="bpCard"></div>
     <div id="metaHint"></div>
     <div id="results"></div>
   </section>
@@ -596,6 +599,7 @@ header .bleg{flex-wrap:wrap!important}header #sLeg,header #sLegG{display:flex!im
     <p class="muted">The AI improves by playing itself.</p>
     <details class="pxhow"><summary>How it works</summary><p class="small">Each round it tries a small change to how it plays (when to sell, Call, attack, block, and so on). It plays thousands of games with the same decks and shuffles against the current AI, and it keeps the change only if it wins clearly. It can't cheat: it never sees the rival's hand or deck order, every card does only what's printed, and any change that breaks a rule check is thrown out. Training games are played as Swiss tournament matches: best of 3, with side deck swaps between games (the main deck keeps its size, Legends stay the same) and the loser of a game choosing to go first in the next one. Training runs while this page is open, and the improved AI is saved to your account.</p></details>
     <div id="trainBox"></div>
+    <div id="gaugeBox" class="hcard"></div>
     <div id="verBox" class="hcard"></div>
     <h3>Watch a game</h3>
     <p class="muted">Pick two decks and watch <span class="nmP">DAEMON</span> play both sides, turn by turn. This is a spectator view: you see both hands, but each bot only knows its own cards and what's on the table.</p>
@@ -781,6 +785,10 @@ header .bleg{flex-wrap:wrap!important}header #sLeg,header #sLegG{display:flex!im
     <div class="bar"><button class="ghost" id="visGo">Show visitors</button><span class="small" id="visMsg"></span></div>
     <div id="visOut"></div>
 
+    <h3>6. Which pages you use</h3>
+    <p class="muted">Counted on this device only, never uploaded: how often you open each page, start a Best deck search or start a game on Play. After a few weeks this shows which pages earn their place and which could move out of the way.</p>
+    <div id="useOut"></div>
+
   </section>
   <section class="view" id="mydata">
     <h2>Your data</h2>
@@ -832,13 +840,13 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.20-5'; // bump on every change: date plus a number
+const APPV='2026.12.20-6'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
 const BWBOT={id:'blackwall',n:'BLACKWALL',d:"The teacher bot. Plays with BLACKWALL's latest brain.",W:{}};
 const pxBotOf=id=>id==='blackwall'&&isOwner()?BWBOT:BOTS.find(x=>x.id===id)||BOTS[0];
-let PXBW=null;
+let PXBW=null,PXARGS=null;
 // BLACKWALL's brain for Play: on the BLACKWALL computer its own live brain, otherwise the latest published one (null if it can't be loaded)
 async function pxBwBrain(){if(isTrainer()&&S.ai&&S.ai.W)return S.ai.W;try{const x=await bwSrc();if(x&&typeof x.W==='string'&&x.W.length<=150000){const W=poolClean(JSON.parse(x.W));if(W&&Object.keys(W).length>=12){PXBW={W,v:(x.kept|0)+1};return W}}}catch(e){}return PXBW&&PXBW.W}
 let EXPL=localStorage.getItem('dcExplain')==='1';
@@ -1135,7 +1143,8 @@ async function bwPublish(){if(!BWON()||!isTrainer()||!S.ai||!(S.ai.kept>0)||S.ai
 async function bwSrc(){if(BWON()){try{const d=await db.collection('blackwall').doc('brain').get();if(d&&d.exists)return d.data()}catch(e){}}
   try{const r=await fetch('blackwall.json',{cache:'no-store'});if(!r.ok)return null;const x=await r.json();return x&&typeof x.W==='string'?x:null}catch(e){return null}}
 // test another brain against this DAEMON and adopt it only if it clearly wins (same bar as BLACKWALL's lessons): 1 adopted, 0 not, -1 stopped
-async function lessonTry(W,cur,seed,label){const C={...W0,...W};const s1=await duel(C,cur,1200,seed+21);if(s1<0)return -1;let s2=0,ok=false;if(s1>.52){s2=await duel(C,cur,2400,seed+22);if(s2<0)return -1;ok=s2>.52}
+let LT_LAST=null;
+async function lessonTry(W,cur,seed,label){const C={...W0,...W};const s1=await duel(C,cur,1200,seed+21);if(s1<0)return -1;let s2=0,ok=false;if(s1>.52){s2=await duel(C,cur,2400,seed+22);if(s2<0)return -1;ok=s2>.52}LT_LAST=s2||s1;
   S.ai.tried++;S.ai.games+=s2?8640:2880;if(!ok)return 0;const vb=await duel(C,W0,2000,4242);if(vb<0)return -1;if(vb<(S.ai.vsBase??.5)-.003)return 0;
   S.ai.W={...W,v3:1};S.ai.kept++;S.ai.vsBase=vb;applyAI();const pc=Math.round(s2*1000)/10;
   S.ai.last={t:Date.now(),txt:`Took a lesson from ${label}. Its play beat the previous version in ${pc}% of games.`};
@@ -1144,7 +1153,7 @@ async function lessonTry(W,cur,seed,label){const C={...W0,...W};const s1=await d
 async function bwLesson(cur,seed){S.ai.bwT=Date.now();const x=await bwSrc();if(!x){saveAI();return}if(x.kept>=0){S.ai.bwV=(x.kept|0)+1;S.ai.bwAt=x.at||0}
   if(typeof x.W!=='string'||x.W.length>150000){saveAI();return}let W;try{W=poolClean(JSON.parse(x.W))}catch(e){saveAI();return}if(!W||Object.keys(W).length<12){saveAI();return}
   const sg=poolSig(W);if(S.ai.bwSig===sg||sg===poolSig(poolClean(cur)||{})){saveAI();return}S.ai.bwSig=sg;S.ai.bwTry=(S.ai.bwTry||0)+1;
-  const r=await lessonTry(W,cur,seed,'BLACKWALL'+(S.ai.bwV?' V'+S.ai.bwV:''));if(r<0)return;if(r===1)S.ai.bwK=(S.ai.bwK||0)+1;
+  const r=await lessonTry(W,cur,seed,'BLACKWALL'+(S.ai.bwV?' V'+S.ai.bwV:''));if(r<0)return;if(r===1)S.ai.bwK=(S.ai.bwK||0)+1;S.ai.bwVs={s:LT_LAST,t:Date.now(),v:S.ai.bwV||0,took:r===1};
   saveAI();renderTrain();trNote()}
 // BLACKWALL taking a lesson from a DAEMON imported with a sync file (for example the Claude version's)
 async function bwImportLesson(cur,seed){const q=S.ai.lessonQ;delete S.ai.lessonQ;saveAI();let W=null;try{W=poolClean(q.W)}catch(e){}
@@ -2505,7 +2514,7 @@ function bindLab(){$('#labGo').onclick=()=>{if(LAB.on)LAB.on=false;else labLoop(
 function guardHtml(id,what,bak){return `<details class="small" style="margin-top:14px"><summary>Erase ${what}</summary><p class="muted">This throws away the progress shown above. A backup is kept, so you can bring it back with Restore.</p><div class="bar"><button class="ghost" id="${id}">Erase ${what}</button></div></details>${bak?`<div class="bar"><button class="ghost" id="${id}Undo">Restore the erased ${what}</button></div>`:''}`}
 function guardBind(id,doErase,doUndo){const b=$('#'+id);if(b){let armed=0,t=0;b.onclick=()=>{if(!armed){armed=1;b.textContent='Tap again to flatline it for good';b.classList.remove('ghost');t=setTimeout(()=>{armed=0;b.textContent=b.dataset.l;b.classList.add('ghost')},5000);return}clearTimeout(t);doErase()};b.dataset.l=b.textContent}
   const u=$('#'+id+'Undo');if(u)u.onclick=doUndo}
-function renderTrain(){botStats();homeLive();{const vb=$('#verBox');if(vb)try{aiVerTrack();vb.innerHTML=verHtml()}catch(e){}}const b=$('#trainBox');if(!b)return;const a=S.ai;
+function renderTrain(){botStats();homeLive();try{gaugeRender()}catch(e){}{const vb=$('#verBox');if(vb)try{aiVerTrack();vb.innerHTML=verHtml()}catch(e){}}const b=$('#trainBox');if(!b)return;const a=S.ai;
   b.innerHTML=`<div class="bar"><button id="trainGo">${TR.on?'Stop training':'Start training'}</button></div>${autoHtml()}
   <p class="small">${TR.on?'<b>Training…</b> keep this page open, choom. ':''}${a?`Tried ${a.tried} changes, kept ${a.kept}. ${a.games.toLocaleString()} practice games played. The current AI wins ${Math.round((a.vsBase||.5)*100)}% of games against the built-in one with the same decks.${a.broke?` ${a.broke} candidates were thrown out for breaking a rule.`:''} The rule checker has watched about ${(a.rkG||0).toLocaleString()} training games${a.rkN?` and found ${a.rkN} rule problems (those changes were thrown out)`:', with no rule problems found'}${rkPlay()?`. In your Play games it found ${rkPlay()}`:''}.`:'Not trained yet. Still running on factory firmware.'}</p>
   <p class="small"><b>Matchup play styles:</b> ${Object.entries(ARCHN).map(([k,n])=>`${n} ${(a&&a.mk&&a.mk[k])||0} upgrade${((a&&a.mk&&a.mk[k])||0)===1?'':'s'}`).join(' · ')}. It reads the rival's style only from Legends they've Called, cards in their trash and what's on their side of the table. Never from their hand or deck.</p>
@@ -2612,7 +2621,7 @@ const sideIn=x=>x&&x.side&&x.side.in?sideFromMap(x.side.in):[];
 function deckText(r){return deckMain(r)+(r.side&&r.side.length?'\n\nSide deck\n'+r.side.map(x=>x.q+' '+x.c.n).join('\n'):'')}
 function deckMain(r){const g={};r.list.forEach(c=>g[c.n]=(g[c.n]||0)+1);return r.L.map(l=>'1 '+l.n).join('\n')+'\n\n'+Object.entries(g).map(([n,q])=>q+' '+n).join('\n')}
 let busy=false;
-async function renderBuild(style){
+async function renderBuild(style){useTick('run:build');
   $('#metaHint').innerHTML=S.meta.length?'':'<div class="note">Tip: posted decklists are optional. If you add some in Setup, the simulator also tests your decks against them.</div>';
   if(!Object.keys(S.cards).length){$('#results').innerHTML='<div class="empty">Load the card database in Setup first.</div>';return}
   if(busy)return;busy=true;$('#go').disabled=true;
@@ -2642,7 +2651,7 @@ async function renderBuild(style){
     ${sideHtml(r.side,false)}<div class="bar"><button data-save="${i}">Save to My decks</button><button class="ghost" data-copy="${i}">Export</button></div></article>`}).join('')
     +`<p class="muted small">How the simulator works: it plays full games by the official turn rules (drawing, selling for Eddies, calling Legends, Go Solo, Lag, fights and stealing Gigs, 7 Gigs to win). It also plays the cards' abilities: removal and stun Programs, Blockers, Gear bonuses, Legend abilities like Adam Smasher's Go Solo kill or River Ward's free Gear, and similar effects. It tracks Gig dice values and Street Cred, so cards like Over the Edge, Minotaur and Trust No One work as printed. Its play choices (selling, calling, attacking, blocking) are tuned by self-play (see Test decks), keeping each change only when the new AI beats the old one. It never sees the rival's hand or deck order, and automatic rule checks confirm it follows the turn rules. It checks itself against real results: top tournament decks beat random decks about 80% of the time in it. It still plays a simple, greedy strategy, so use the win rates to compare decks, not as exact odds.</p>`
     +(wants.length?`<h3>Cards worth getting</h3><p class="muted">Common in the posted decklists you added, and you don't own them yet.</p><div class="cols">${wants.map(([k,p])=>`<div class="dl"><span>${esc(S.cards[k].n)}</span><i>in ${Math.round(p*100)}% of lists</i></div>`).join('')}</div>`:'');
-  $('#results').onclick=e=>{const sv=e.target.closest('[data-save]');if(sv){const r=top[+sv.dataset.save],list={};r.list.forEach(c=>list[c.k]=(list[c.k]||0)+1);addDeck(r.L.map(l=>l.base).join(' / '),r.src?'Built by the optimizer from '+r.src:'Built by the optimizer',r.L.map(l=>l.k),list);S.decks[0].wr=r.wr;S.decks[0].wt=r.wt;S.decks[0].side=sideMap(r.side);save();renderDecks();sv.textContent='Saved. Nova.';sv.disabled=true;return}const b=e.target.closest('[data-copy]');if(!b)return;showExport(top[+b.dataset.copy])};
+  $('#results').onclick=e=>{const sv=e.target.closest('[data-save]');if(sv){const r=top[+sv.dataset.save],list={};r.list.forEach(c=>list[c.k]=(list[c.k]||0)+1);addDeck(r.L.map(l=>l.base).join(' / '),r.src?'Built by the optimizer from '+r.src:'Built by the optimizer',r.L.map(l=>l.k),list);S.decks[0].wr=r.wr;S.decks[0].wt=r.wt;S.decks[0].side=sideMap(r.side);save();renderDecks();bpCard();sv.textContent='Saved. Nova.';sv.disabled=true;return}const b=e.target.closest('[data-copy]');if(!b)return;showExport(top[+b.dataset.copy])};
 }
 function askStyle(){const last=localStorage.getItem('dcStyle')||'best';
   $('#cpBody').innerHTML=`<h3 id="cpName" style="margin-top:0">What playstyle do you want?</h3><p class="small muted">The builder still tests every deck in simulated games. The style steers which cards it keeps, so it may trade a little win rate for the style you pick.</p><div class="bar" style="flex-direction:column;align-items:stretch">${STYLES.map(([k,n,d])=>`<button class="${k===last?'':'ghost'}" data-style="${k}" style="text-align:left;white-space:normal"><b>${esc(n)}</b><br><span class="small">${esc(d)}</span></button>`).join('')}</div>`;
@@ -2939,7 +2948,7 @@ const GRP=[['home','Home',[['home','Home']]],['cards','Collection',[['owned','My
   ['play','Play',[['practice','Play'],['tracker','Tracker'],['matches','Real games'],['stats','Stats']]],['more','More',[['more','More'],...MORE.flatMap(x=>x[1])]]];
 const VIEWS=GRP.flatMap(g=>g[2].map(x=>x[0])),grpOf=v=>GRP.find(g=>g[2].some(x=>x[0]===v)),lastIn={};
 function go(v){if(location.hash.slice(1)!==v)history.pushState(null,'','#'+v);route();scrollTo(0,0)}
-function route(){const h0=location.hash.slice(1),h=OWNER_ONLY.has(h0)&&!isOwner()?'account':h0;const v=VIEWS.includes(h)?h:'home';if(v==='account')try{ownRender()}catch(e){}setTimeout(()=>{try{bkShow()}catch(e){}},0);if(v==='owned')renderOwned();if(v==='build'){bpFill();bpLegsFill()}if(v==='home')renderHome();if(v==='matches')renderMatches();if(v==='practice')pxRender();if(v==='meta')renderMeta();if(v==='search')renderSearch();if(v==='hands')renderHands();if(v==='tracker')renderTracker();if(v==='stats')renderStats();if(v==='prep')renderPrep();if(v==='puzzles')renderPuz();if(v==='trade')renderTrade();document.body.classList.toggle('is-home',v==='home');document.body.classList.toggle('is-play',v==='practice');
+function route(){const h0=location.hash.slice(1),h=OWNER_ONLY.has(h0)&&!isOwner()?'account':h0;const v=VIEWS.includes(h)?h:'home';useTick(v);if(v==='setup')setTimeout(()=>{try{useRender()}catch(e){}},0);if(v==='build')bpCard();if(v==='account')try{ownRender()}catch(e){}setTimeout(()=>{try{bkShow()}catch(e){}},0);if(v==='owned')renderOwned();if(v==='build'){bpFill();bpLegsFill()}if(v==='home')renderHome();if(v==='matches')renderMatches();if(v==='practice')pxRender();if(v==='meta')renderMeta();if(v==='search')renderSearch();if(v==='hands')renderHands();if(v==='tracker')renderTracker();if(v==='stats')renderStats();if(v==='prep')renderPrep();if(v==='puzzles')renderPuz();if(v==='trade')renderTrade();document.body.classList.toggle('is-home',v==='home');document.body.classList.toggle('is-play',v==='practice');
   const g=grpOf(v);lastIn[g[0]]=v;
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.g===g[0]));
   if(g[0]==='more'){const sec=MORE.find(x=>x[1].some(y=>y[0]===v));if(v==='more')renderMore();$('#subnav').hidden=!sec;$('#subnav').innerHTML=sec?`<button class="subt subback" data-v="more" aria-label="Back to More" title="Back to More">${ico('back')}</button><span class="subsec">${esc(sec[0])}</span>`+sec[1].filter(ownVis).map(([id,nm])=>`<button class="subt" role="tab" data-v="${id}" aria-selected="${id===v}">${nm}</button>`).join(''):'';subFit();return}
@@ -2989,7 +2998,7 @@ function renderHome(){const b=$('#homeBox');if(!b)return;
    <div class="hcard hstat"><b>${copies}</b><span>cards you own</span></div>
    <div class="hcard hstat"><b>${pct}%</b><span title="${kinds} different cards">of ${total} cards</span><div class="hbar"><i style="width:${pct}%"></i></div></div>
    <div class="hcard hstat"><b>${S.decks.length}</b><span>saved decks</span></div>
-   <div class="hcard hstat"><b>${TOURN.length}</b><span>tournament decks to test against</span></div>
+   <a class="hcard hstat" href="#matches" style="text-decoration:none;color:inherit"><b>${(S.matches||[]).length}</b><span>real games logged</span></a>
   </div>
   <details class="hcard hinst"><summary><b>Use it like an app, and offline</b></summary><ul class="small">
    <li><b>Phone:</b> open this page in your browser, then use Share › Add to Home Screen (iPhone) or the ⋮ menu › Add to Home screen (Android). It opens full screen like an app.</li>
@@ -2999,6 +3008,7 @@ function renderHome(){const b=$('#homeBox');if(!b)return;
   <div class="hgrid two">
    <article class="hcard"><div class="hh"><h3>${AIN.P}</h3><span class="bst${TR.on?' on':''}">${TR.on?'Training':'Idle'}</span></div>
     <p class="small muted">The player AI · V${(a?.kept||0)+1}${!isTrainer()&&a?.bwV?` (BLACKWALL is on V${Math.max(a.bwV,BW_HB&&BW_HB.k!=null?BW_HB.k+1:0)})`:''} · <span class="gpLive">${liveShow('P',a?.games||0).toLocaleString()}</span> games simulated${!isTrainer()&&bwLive()?`<br>${esc(bwLive())}.`:''}</p>
+    <p class="small"><b>Strength:</b> beats the basic bot ${Math.round(((a&&a.vsBase)||.5)*100)}% of games${(()=>{const r=vsDaemon();return r.w+r.l?` · you vs ${AIN.P}: ${r.w}-${r.l}`:''})()}. <a href="#aitrain">Details</a></p>
     <p class="small">${a?.last?`<b>Last upgrade ${ago(a.last.t)}:</b> ${esc(a.last.txt)}`:a?.log?.[0]?`<b>Last upgrade:</b> ${dl(a.log[0])}`:'No upgrade kept yet. Still jacked in, testing changes.'}</p>
     <button class="ghost" data-hgo="aitrain">Open ${AIN.P}</button></article>
    <article class="hcard"><div class="hh"><h3>${AIN.D}</h3><span class="bst${LAB.on?' on':''}">${LAB.on?'Training':'Idle'}</span></div>
@@ -3137,7 +3147,7 @@ function pxShow(cb){const fr=PX.rec||[];PX.rec=[];if(!fr.length||PX.skipTurn||lo
 function pxVaried(P){const arch=x=>x.d&&x.d.t?x.d.t.split(' · ')[0]:x.nm;let rec=[];try{rec=JSON.parse(localStorage.getItem('dcRecentRival')||'[]')}catch(e){}
   const fresh=P.filter(x=>!rec.includes(x.nm)),Q=fresh.length?fresh:P,G={};for(const x of Q)(G[arch(x)]||(G[arch(x)]=[])).push(x);const ks=Object.keys(G);const g=G[ks[Math.random()*ks.length|0]];const B=g[Math.random()*g.length|0];
   try{localStorage.setItem('dcRecentRival',JSON.stringify([B.nm,...rec.filter(n=>n!==B.nm)].slice(0,6)))}catch(e){}return B}
-function pxStart(ia,ib,diff,bo,tm,bt,bw){RKLOG=[];const bot=pxBotOf(bt);if(bot===BWBOT){if(!bw)return;diff='hard'}if(diff===true||diff===false)diff=diff?'hard':'normal';diff=diff||'normal';const A=pxDecks()[ia],R=pxRivals();let B=R[ib];if(ib<0&&bot.id==='chromesmith'&&teamDeck(S.lab))B={nm:"CHROMESMITH's own deck",d:teamDeck(S.lab)};else if(ib<0&&bot.id==='gonk'&&teamDeck(S.gonk))B={nm:"GONK's own deck",d:teamDeck(S.gonk)};else if(ib<0&&bot.id!=='daemon'&&S.pb&&S.pb[bot.id]&&teamDeck(S.pb[bot.id]))B={nm:bot.n+"'s own deck",d:teamDeck(S.pb[bot.id])};else if(ib<0){const pr=bot.pref?R.filter(x=>{try{return bot.pref(x.d)}catch(e){return false}}):[];const P=pr.length?pr:R;B=pxVaried(P)}if(!A||!B)return;
+function pxStart(ia,ib,diff,bo,tm,bt,bw){RKLOG=[];useTick('run:play');PXARGS=[ia,ib,diff,bo,tm,bt,bw];const bot=pxBotOf(bt);if(bot===BWBOT){if(!bw)return;diff='hard'}if(diff===true||diff===false)diff=diff?'hard':'normal';diff=diff||'normal';const A=pxDecks()[ia],R=pxRivals();let B=R[ib];if(ib<0&&bot.id==='chromesmith'&&teamDeck(S.lab))B={nm:"CHROMESMITH's own deck",d:teamDeck(S.lab)};else if(ib<0&&bot.id==='gonk'&&teamDeck(S.gonk))B={nm:"GONK's own deck",d:teamDeck(S.gonk)};else if(ib<0&&bot.id!=='daemon'&&S.pb&&S.pb[bot.id]&&teamDeck(S.pb[bot.id]))B={nm:bot.n+"'s own deck",d:teamDeck(S.pb[bot.id])};else if(ib<0){const pr=bot.pref?R.filter(x=>{try{return bot.pref(x.d)}catch(e){return false}}):[];const P=pr.length?pr:R;B=pxVaried(P)}if(!A||!B)return;
   const m={};A.d.list.forEach(c=>m[c.k]=(m[c.k]||0)+1);const sd=A.src&&(S.decks||[]).find(d=>d.name===A.nm&&d.L.join()===A.src.L.join());
   pxGame({bot:bot.id,bw:bot===BWBOT?bw:undefined,bo:bo===3?3:1,gn:1,w:0,l:0,d:0,res:[],diff,tm:tm||0,A:{nm:A.nm,src:A.src,L:A.d.L.map(c=>c.k),m,m0:{...m},side:sd&&sd.side?{...sd.side}:null},B})}
 // Strongest ('hard'): the full trained brain with its look-ahead. Deep search used to be Hard, but it no longer beats the trained play (47-49% in tests on 2026-12-16), so it isn't used here.
@@ -3375,7 +3385,12 @@ function pxLogHtml(){let h='<div class="rplog small" id="pxLog" style="max-heigh
     else if(e.end!=null)h+=`${open?'</ul>':''}<p class="note"><b>${e.end===.5?'Draw':e.end===1?'You win':esc(AIN.P)+' wins'}</b>: ${esc(e.why)}.</p>`,open=0;
     else if(e.t)h+=`${open?'':'<ul>'}<li><span class="rp${e.w}">${e.w?esc(AIN.P):'You'}</span> ${esc(e.w?e.t.replace(/^Sells .+? for an Eddie/,'Sells a card for an Eddie'):e.t.replace(/^(Plays|Goes|Draws|Equips|Calls|Sells|Reacts)\b/,m=>({Plays:'Play',Goes:'Go',Draws:'Draw',Equips:'Equip',Calls:'Call',Sells:'Sell',Reacts:'React'})[m]))}${e.why?` <i class="pxwhy">(${esc(e.why)})</i>`:''}</li>${open?'':'</ul>'}`}
   return h+(open?'</ul>':'')+'</div>'}
-function pxRender(){try{applyBack()}catch(e){}try{document.body.classList.toggle('is-mull',!!(PX&&PX.ph==='mull'));if(PX&&PX.ph==='mull'&&!PX.mullScr){PX.mullScr=1;setTimeout(()=>{const z=document.querySelector('.zhand'),sn=document.getElementById('subnav');if(z){const off=(sn&&!sn.hidden?sn.getBoundingClientRect().height:0)+12;scrollTo(0,Math.max(0,z.getBoundingClientRect().top+scrollY-off))}},60)}}catch(e){}if(PX&&PX.H)try{pxHistHint()}catch(e){}const B=PX&&PX.H&&!PX.nofl&&PX.ph!=='review'&&document.querySelector('#practice.on')?pxFlSnap():null;FKC={};pxRender0();try{pxSndLog()}catch(e){}if(B)try{pxFlPlay(B)}catch(e){}if(PX&&PX.ph==='roll'&&PX.rollAnim!==PX.roll){PX.rollAnim=PX.roll;pxRollAnim()}}
+// Play setup: your record against the opponent and difficulty you picked
+function pxVsShow(){const e=$('#pxVsRec');if(!e)return;const bt=pxBotVal(),df=($('#pxDiff')||{}).value||localStorage.getItem('dcDiff')||'normal';let w=0,l=0,d=0;
+  for(const g of ((S.practice&&S.practice.hist)||[]))if((g.bot||'daemon')===bt&&(g.diff||'normal')===df){if(g.r===1)w++;else if(g.r===0)l++;else d++}
+  const nm=esc(botName(bt))+' on '+esc(DIFFN[df]||df);e.innerHTML=w+l+d?`You vs ${nm}: <b>${w}-${l}${d?'-'+d:''}</b>. <a href="#aitrain">All your records</a>`:`No games yet vs ${nm}.`}
+document.addEventListener('change',e=>{if(e.target&&['pxOpp','pxSty','pxDiff'].includes(e.target.id))try{pxVsShow()}catch(_){}});
+function pxRender(){try{applyBack()}catch(e){}try{document.body.classList.toggle('px-live',!!(PX&&PX.H&&!PX.puz&&PX.ph!=='over'&&PX.ph!=='review'))}catch(e){}try{document.body.classList.toggle('is-mull',!!(PX&&PX.ph==='mull'));if(PX&&PX.ph==='mull'&&!PX.mullScr){PX.mullScr=1;setTimeout(()=>{const z=document.querySelector('.zhand'),sn=document.getElementById('subnav');if(z){const off=(sn&&!sn.hidden?sn.getBoundingClientRect().height:0)+12;scrollTo(0,Math.max(0,z.getBoundingClientRect().top+scrollY-off))}},60)}}catch(e){}if(PX&&PX.H)try{pxHistHint()}catch(e){}const B=PX&&PX.H&&!PX.nofl&&PX.ph!=='review'&&document.querySelector('#practice.on')?pxFlSnap():null;FKC={};pxRender0();try{pxVsShow()}catch(e){}try{pxSndLog()}catch(e){}if(B)try{pxFlPlay(B)}catch(e){}if(PX&&PX.ph==='roll'&&PX.rollAnim!==PX.roll){PX.rollAnim=PX.roll;pxRollAnim()}}
 function pxRender0(){const b=$('#pxBox');if(!b)return;const q=S.practice;if(PX&&PX.H&&PX.ph!=='over'&&PX.ph!=='review'&&PX.ph!=='side'&&!PX.banner)pxTapSync();
   if(PX&&PX.ph==='side')return pxSideRender(b);
   if(PX&&PX.ph==='review'){const h=PX.hist[PX.rv],sv=[PX.H,PX.D,PX.t,PX.cur];PX.H=h.H;PX.D=h.D;PX.t=h.t;PX.cur=h.w<0?sv[3]:h.w;try{pxRender1(b,q)}finally{[PX.H,PX.D,PX.t,PX.cur]=sv}return}
@@ -3386,7 +3401,7 @@ function pxRender1(b,q){
     b.innerHTML=rec+`<div class="bar" style="flex-wrap:wrap"><label class="small">Your deck <select id="pxA" style="max-width:100%">${A.map((x,i)=>`<option value="${i}">${esc(x.nm)}</option>`).join('')}</select></label>
     ${(()=>{const cb=localStorage.getItem('dcBot')||'daemon',dm=cb!=='chromesmith'&&cb!=='gonk'&&!(cb==='blackwall'&&isOwner());return `<label class="small">Opponent <select id="pxOpp" style="max-width:100%"><option value="daemon"${dm?' selected':''}>DAEMON: the player AI</option><option value="chromesmith"${cb==='chromesmith'?' selected':''}>CHROMESMITH: the deck AI</option><option value="gonk"${cb==='gonk'?' selected':''}>GONK: builds from your cards</option>${isOwner()?`<option value="blackwall"${cb==='blackwall'?' selected':''}>BLACKWALL: the teacher bot (only you see this)</option>`:''}</select></label>
     <label class="small" id="pxStyL"${dm?'':' hidden'}>DAEMON's style <select id="pxSty" style="max-width:100%">${BOTS.filter(x=>x.id==='daemon'||isSon(x.id)).map(x=>`<option value="${x.id}"${(dm?cb:'daemon')===x.id?' selected':''}>${STYLE[x.id]}: ${({daemon:'best overall play',razor:'fast attacks',bastion:'blocks and waits',glitch:'Quick tricks'})[x.id]||''}</option>`).join('')}</select></label>`})()}
-    <button id="pxGo">Start</button>
+    <button id="pxGo">Start</button><p class="small" id="pxVsRec" style="flex:1 1 100%;margin:0"></p>
     <details class="pxmore"><summary>More options</summary>
     <label class="small">It plays <select id="pxB" style="max-width:100%"><option value="-1">Its own deck (DAEMON picks one from the field)</option>${R.map((x,i)=>`<option value="${i}">${esc(x.nm)}</option>`).join('')}</select></label>
     <label class="small">Difficulty <select id="pxDiff">${[['easy','Easy: makes mistakes'],['normal','Normal'],['hard','Strongest: '+esc(AIN.P)+"'s full brain"]].map(([v,l])=>`<option value="${v}"${(localStorage.getItem('dcDiff')||'normal')===v?' selected':''}>${l}</option>`).join('')}</select></label>
@@ -3409,7 +3424,7 @@ function pxRender1(b,q){
   else if(ph==='main'){const idle=pxIdle();ctl=`<p class="note">${idle?'<b>Nothing left to do this turn.</b> ':''}Your turn: <b>${X.money}</b> ready to pay with (Eddies and Legends). In any order, as often as you like: play cards, attack with a ready Unit, Call a Legend (once), Go Solo${PX.sold?'':', sell a card (once)'}. Tap a glowing card.</p><div class="bar"><button id="pxEnd" class="${idle?'pulse':''}" title="Shortcut: E">End turn <kbd>E</kbd></button></div>`}
   else if(ph==='attack')ctl=`<p class="note">Tap a glowing Unit to attack: steal a Gig, or fight a spent rival Unit.</p><div class="bar"><button id="pxEnd" title="Shortcut: E">End turn <kbd>E</kbd></button></div>`;
   else if(ph==='over'&&PX.puz)ctl=`<p class="note"><b>${PX.over.v===1?'Solved, choom!':'Not solved'}</b>: ${esc(PX.over.why)}.</p><div class="bar" style="flex-wrap:wrap"><button id="pzRe">Try again</button><button class="ghost" data-pz="r">Another puzzle</button><button class="ghost" id="pzBack">Back to puzzles</button></div>`;
-  else if(ph==='over'){const sr=PX.ser,bo3=sr&&sr.bo>1;ctl=`<p class="note"><b>${PX.over.v===.5?'Draw':PX.over.v===1?'You win, choom!':esc(AIN.P)+' wins'}</b>: ${esc(PX.over.why)}.${bo3?` <b>Match: you ${sr.w}, ${esc(AIN.P)} ${sr.l}${sr.d?', '+sr.d+' drawn':''}.</b> ${sr.done?(sr.w>sr.l?'You win the match!':sr.l>sr.w?esc(AIN.P)+' wins the match.':'The match is drawn.'):'Next up: game '+(sr.gn+1)+'.'}`:''} Your deck has joined the bots' practice field.</p><div class="bar" style="flex-wrap:wrap">${bo3&&!sr.done?`<button id="pxSide">Sideboard for game ${sr.gn+1}</button><button class="ghost" id="pxNextG">Play game ${sr.gn+1} with the same deck</button>`:''}<button class="${bo3&&!sr.done?'ghost':''}" id="pxRev">Review this game</button><button class="ghost" id="pxAgain">${bo3&&!sr.done?'Quit the match':'New game'}</button></div>`}
+  else if(ph==='over'){const sr=PX.ser,bo3=sr&&sr.bo>1;ctl=`<p class="note"><b>${PX.over.v===.5?'Draw':PX.over.v===1?'You win, choom!':esc(AIN.P)+' wins'}</b>: ${esc(PX.over.why)}.${bo3?` <b>Match: you ${sr.w}, ${esc(AIN.P)} ${sr.l}${sr.d?', '+sr.d+' drawn':''}.</b> ${sr.done?(sr.w>sr.l?'You win the match!':sr.l>sr.w?esc(AIN.P)+' wins the match.':'The match is drawn.'):'Next up: game '+(sr.gn+1)+'.'}`:''} Your deck has joined the bots' practice field.</p><div class="bar" style="flex-wrap:wrap">${bo3&&!sr.done?`<button id="pxSide">Sideboard for game ${sr.gn+1}</button><button class="ghost" id="pxNextG">Play game ${sr.gn+1} with the same deck</button>`:''}<button class="${bo3&&!sr.done?'ghost':''}" id="pxRev">Review this game</button>${!bo3||sr.done?`<button id="pxRe">Rematch: same decks</button>`:''}<button class="ghost" id="pxAgain">${bo3&&!sr.done?'Quit the match':'New game'}</button></div>`}
   else if(ph==='review')ctl=pxRevCtl();
   if((ph==='main'||ph==='attack')&&PX.H.field.some(u=>u.f.mis)){const ty=[...new Set(PX.H.lib.map(c=>c.type))];ctl+=`<div class="bar" style="flex-wrap:wrap"><span class="small">Misty's end-of-turn guess:</span>${ty.map(t=>`<button class="${PX.H.misG===t?'':'ghost '}mini" data-pxmg="${t}">${t}</button>`).join('')}</div>`}
   const mine=['main','attack','sell','def'].includes(ph);if(mine)ctl+=`<div class="bar" style="margin-top:6px"><button class="ghost" id="pxHintB">What would ${esc(AIN.P)} do?</button>${(ph==='main'||ph==='attack')&&(PX.undo||[]).length?'<button class="ghost" id="pxUndo">Undo</button>':''}</div>${PX.hint?`<p class="small" role="status"><b>${esc(AIN.P)} would:</b> ${esc(PX.hint)}</p>`:''}`;
@@ -3792,6 +3807,7 @@ document.addEventListener('change',e=>{if(e.target.id==='pxShowOff'){localStorag
 document.addEventListener('click',e=>{const t=e.target.closest('#pxBox button');if(!t)return;const d=t.dataset;
   if(t.id==='pxGo'){const df=$('#pxDiff').value,bo=+$('#pxBo').value,tm=+$('#pxTm').value;localStorage.setItem('dcDiff',df);localStorage.setItem('dcBo',bo);localStorage.setItem('dcTimer',tm);localStorage.setItem('dcSound',$('#pxSndOn').checked?'1':'0');EXPL=$('#pxExpl').checked;localStorage.setItem('dcExplain',EXPL?'1':'0');const bt=pxBotVal();localStorage.setItem('dcBot',bt);SND.init();if(bt==='blackwall'&&isOwner()){const ia=+$('#pxA').value,ib=+$('#pxB').value;t.disabled=true;t.textContent='Loading BLACKWALL…';pxBwBrain().then(W=>{t.disabled=false;if(!W){t.textContent="Couldn't load BLACKWALL. Tap to try again";return}t.textContent='Start';pxStart(ia,ib,df,bo,tm,bt,W);try{$('#pxBox').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}});return}pxStart(+$('#pxA').value,+$('#pxB').value,df,bo,tm,bt);try{$('#pxBox').scrollIntoView({block:'start',behavior:'smooth'})}catch(e){}return}
   if(t.id==='pxAgain'){PX.done=1;PX.ph='over';pxRender();return}
+  if(t.id==='pxRe'&&PXARGS){PX.done=1;pxStart(...PXARGS);scrollTo(0,0);return}
   if(t.id==='pzRe'&&PX.puz){pzStart(PX.puz);return}if(t.id==='pzBack'){PX.done=1;go('puzzles');return}
   if(t.id==='pxSndT'){localStorage.setItem('dcSound',SND.on()?'0':'1');SND.init();SND.play('tap');pxRender();return}
   if(t.id==='pxNextG'&&PX.ser){const sr=PX.ser;sr.gn++;pxGame(sr);return}
@@ -3843,11 +3859,69 @@ document.addEventListener('click',e=>{const t=e.target.closest('#pxBox button');
     if(d.pxa!=null){pxAttack(+d.pxa,+d.pxt);return}if(t.id==='pxEnd'){pxEndTurn();return}}
   if(PX.ph==='attack'){if(d.pxa!=null){pxAttack(+d.pxa,+d.pxt);return}if(t.id==='pxEnd'){pxEndTurn();return}}});
 
+/* ---------- usage counter: how often each page is opened, on this device only ---------- */
+function useGet(){try{const u=JSON.parse(localStorage.getItem('dcUse')||'{}');return u&&typeof u==='object'?u:{}}catch(e){return {}}}
+function useTick(k){try{const u=useGet();u.since=u.since||Date.now();u.p=u.p||{};u.p[k]=(u.p[k]||0)+1;localStorage.setItem('dcUse',JSON.stringify(u))}catch(e){}}
+function useRender(){const b=$('#useOut');if(!b)return;const u=useGet(),P=u.p||{},nm={'run:build':'Best deck searches started','run:play':'Games started on Play'};
+  GRP.forEach(g=>g[2].forEach(([id,n])=>{if(!nm[id])nm[id]=(g[1]==='More'||g[1]===n?'':g[1]+' › ')+n}));
+  const rows=Object.entries(P).filter(([k])=>nm[k]).sort((a,b)=>b[1]-a[1]),runs=rows.filter(([k])=>k.startsWith('run:')),pages=rows.filter(([k])=>!k.startsWith('run:')),mx=Math.max(1,...pages.map(x=>x[1]));
+  const never=VIEWS.filter(v=>!P[v]&&v!=='more');
+  b.innerHTML=!rows.length?'<p class="small">Nothing counted yet.</p>':`<p class="small">Counting since ${new Date(u.since).toLocaleDateString()}.${runs.length?' '+runs.map(([k,n])=>`${nm[k]}: <b>${n}</b>.`).join(' '):''}</p>
+    <div class="cols">${pages.map(([k,n])=>`<div class="dl" style="display:block"><span>${esc(nm[k])}</span> <i>${n}</i><div class="hbar"><i style="width:${Math.round(n/mx*100)}%"></i></div></div>`).join('')}</div>
+    ${never.length?`<p class="small"><b>Never opened:</b> ${never.map(v=>esc(nm[v]||v)).join(', ')}.</p>`:''}
+    <div class="bar"><button class="ghost" id="useReset">Start counting again</button></div>`;
+  const r=$('#useReset');if(r)r.onclick=()=>{try{localStorage.removeItem('dcUse')}catch(e){}useRender()}}
+
+/* ---------- Best deck scorecard: one tap to log a real game with a saved deck ---------- */
+let BPC=null;
+function bpCard(){const b=$('#bpCard');if(!b)return;const D=(S.decks||[]).filter(d=>d.L&&d.L.length===3&&d.list);
+  if(!D.length){b.innerHTML='';return}
+  const cur=D.find(d=>d.name===BPC)||D.find(d=>/optimizer/i.test(d.src||''))||D[0];
+  const M=(S.matches||[]).filter(m=>m.dn===cur.name),w=M.filter(m=>m.r===1).length,l=M.filter(m=>m.r===0).length,dr=M.length-w-l,real=M.length?(w+dr/2)/M.length:0;
+  const pred=cur.wt!=null?cur.wt:null,pc=x=>Math.round(x*100)+'%';
+  const said=!M.length?'No real games logged with it yet.':`Your real games with it: ${w}-${l}${dr?'-'+dr:''}, ${pc(real)} won.`+(pred==null?'':M.length<10?` Log ${10-M.length} more before you compare that with the prediction.`:Math.abs(real-pred)<.15?' That is close to the prediction.':` That is ${Math.round(Math.abs(real-pred)*100)} points ${real<pred?'below':'above'} the prediction.`);
+  b.innerHTML=`<div class="hcard bpsc"><div class="hh"><h3>Did it work at the table?</h3><span class="bst">${M.length} real game${M.length===1?'':'s'}</span></div>
+    <div class="bar" style="flex-wrap:wrap"><label class="small">Deck <select id="bpcDeck" style="max-width:100%">${D.map((d,i)=>`<option value="${i}"${d===cur?' selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
+    <label class="small">Against <select id="bpcOpp" style="max-width:100%"><option value="U">Don't know</option><optgroup label="Tournament decks">${TOURN.map((t,i)=>`<option value="t${i}">${esc(t.t)}</option>`).join('')}</optgroup><optgroup label="Starter decks">${STARTERS.map((s,i)=>`<option value="s${i}">${esc(s.name)} starter</option>`).join('')}</optgroup></select></label></div>
+    <p class="small">${pred!=null?`Predicted: wins ${pc(pred)} against tournament decks in simulated games. `:''}${said}</p>
+    <div class="bar" style="flex-wrap:wrap"><button data-bpr="1">I won</button><button class="ghost" data-bpr="0">I lost</button><button class="ghost" data-bpr=".5">Draw</button></div>
+    <p class="small muted" id="bpcMsg"></p><p class="small muted">Each game also goes to Play › <a href="#matches">Real games</a>, which compares every matchup with the simulator.</p></div>`;
+  $('#bpcDeck').onchange=e=>{BPC=D[+e.target.value].name;bpCard()};
+  b.querySelectorAll('[data-bpr]').forEach(x=>x.onclick=()=>{const v=$('#bpcOpp').value,m={t:Date.now(),dn:cur.name,L:cur.L.slice(),list:{...cur.list},r:+x.dataset.bpr,first:null};
+    if(v[0]==='t'){const t=TOURN[+v.slice(1)];m.ot=t.t;m.oL=t.L.slice();m.on=t.t.split(' · ').slice(0,2).join(' by ')}
+    else if(v[0]==='s'){const i=+v.slice(1);m.os=i;m.on=(STARTERS[i]||{}).name+' starter'}else m.on='Unknown deck';
+    S.matches=S.matches||[];S.matches.unshift(m);MC=null;saveMatches();BPC=cur.name;bpCard();try{renderMatches()}catch(e){}try{renderHome()}catch(e){}
+    const g=$('#bpcMsg');if(g)g.textContent=`Logged a ${m.r===1?'win':m.r===0?'loss':'draw'} with ${cur.name}. Preem.`})}
+
+/* ---------- bot strength gauge ---------- */
+const DIFFN={easy:'Easy',normal:'Normal',hard:'Strongest'};
+function botName(id){return id==='blackwall'?'BLACKWALL':STYLE[id]?AIN.P+' '+STYLE[id]+(isSon(id)?' ('+((BOTS.find(b=>b.id===id)||{}).n||id)+')':''):((BOTS.find(b=>b.id===id)||{}).n||id)}
+function realRows(){const h=(S.practice&&S.practice.hist)||[],G={};for(const g of h){const id=g.bot||'daemon',df=g.diff||'normal',k=id+'|'+df;const x=G[k]||(G[k]={id,df,w:0,l:0,d:0,n:0});x.n++;if(g.r===1)x.w++;else if(g.r===0)x.l++;else x.d++}return Object.values(G).sort((a,b)=>b.n-a.n)}
+function vsDaemon(){let w=0,l=0;for(const g of ((S.practice&&S.practice.hist)||[]))if(STYLE[g.bot||'daemon']){if(g.r===1)w++;else if(g.r===0)l++}return {w,l}}
+let GAUGE_ON=false;
+function gaugeRender(){const b=$('#gaugeBox');if(!b)return;const a=S.ai||{},me=isTrainer()?'BLACKWALL':AIN.P,v=(a.kept|0)+1,pc=x=>Math.round(x*100),bar=x=>`<div class="hbar"><i style="width:${Math.max(2,Math.min(100,pc(x)))}%"></i></div>`;
+  const G=a.gauge,bv=a.bwVs,rows=realRows();
+  const L=[`<div class="gline"><span>${me} V${v} against the basic built-in bot</span><b>${pc(a.vsBase||.5)}%</b></div>${bar(a.vsBase||.5)}`];
+  if(!isTrainer()&&bv&&bv.s!=null)L.push(`<div class="gline"><span>BLACKWALL V${bv.v||'?'} against your ${AIN.P} (lesson check ${ago(bv.t)}${bv.took?', and your DAEMON took that lesson':''})</span><b>${pc(bv.s)}%</b></div>${bar(bv.s)}`);
+  if(G)L.push(`<p class="small muted" style="margin:6px 0 0">Last full check ${ago(G.t)}, ${G.n} matches each: ${G.bw!=null?`BLACKWALL${G.bwV?' V'+G.bwV:''} won ${pc(G.bw)}% against ${AIN.P} V${G.v}, and `:''}${G.me||me} V${G.v} won ${pc(G.base)}% against the basic bot.</p>`);
+  b.innerHTML=`<h3 style="margin-top:0">How strong are the bots?</h3><p class="small muted">Bot vs bot games with the same decks and shuffles, swapping seats. 50% means even.</p>${L.join('')}
+    <div class="bar"><button class="ghost" id="gaugeGo"${GAUGE_ON?' disabled':''}>${GAUGE_ON?'Checking…':'Check now'}</button><span class="small" id="gaugeMsg"></span></div>
+    <h4>You against the bots</h4>${rows.length?`<div class="cols">${rows.map(r=>{const s=(r.w+r.d/2)/r.n;return `<div class="dl" style="display:block"><span>${esc(botName(r.id))} · ${esc(DIFFN[r.df]||r.df)}</span> <i>${r.w}-${r.l}${r.d?'-'+r.d:''}, you won ${pc(s)}%</i>${bar(s)}</div>`}).join('')}</div><p class="small muted">From the games you finish on Play.${rows.some(r=>r.n<5)?' A handful of games says little; it gets clearer after 10 or more.':''}</p>`:'<p class="small">No games against the bots yet. <a href="#practice">Play one</a>.</p>'}`;
+  const go=$('#gaugeGo');if(go)go.onclick=gaugeRun}
+async function gaugeRun(){if(GAUGE_ON)return;GAUGE_ON=true;gaugeRender();const msg=t=>{const m=$('#gaugeMsg');if(m)m.textContent=t};
+  try{const tr=isTrainer(),me={...W0,...((S.ai&&S.ai.W)||{})};let bw=null,bwV=0;if(!tr){msg('Loading BLACKWALL…');const x=await pxBwBrain();if(x){bw={...W0,...x};bwV=(PXBW&&PXBW.v)||(S.ai&&S.ai.bwV)||0}}
+    const D=TR.pool||trainPool(),N=120,step=10;let t1=0,t2=0;
+    for(let i=0;i<N;i+=step){msg(`Playing test games… ${Math.round(i/N*100)}%`);await sleep(0);t2+=duelSync(D,me,W0,step,7001+i);if(bw)t1+=duelSync(D,bw,me,step,9001+i)}
+    S.ai=S.ai||{};S.ai.gauge={t:Date.now(),n:N,v:((S.ai.kept)|0)+1,me:tr?'BLACKWALL':AIN.P,base:t2/(2*N),bw:bw?t1/(2*N):null,bwV};saveAI();
+    GAUGE_ON=false;gaugeRender();msg(bw||tr?'Done.':'Done. BLACKWALL could not be loaded, so only your bot was checked.')}
+  catch(e){GAUGE_ON=false;gaugeRender();msg('The check failed: '+e.message)}}
+
 /* ---------- real matches: your results next to what the simulator predicts ---------- */
 const MCACHE={};
 function oppModel(m){if(m.ot){const d=tournOpps().find(d=>d.t===m.ot);if(d)return d}
   if(m.os!=null){const d=starterOpps()[m.os];if(d)return d}
-  const key=(m.oL||[]).slice().sort().join();if(MCACHE[key])return MCACHE[key];const want=new Set(m.oL||[]);
+  if(!m.oL||m.oL.length!==3)return null;
+  const key=m.oL.slice().sort().join();if(MCACHE[key])return MCACHE[key];const want=new Set(m.oL||[]);
   let best=null,bs=-1;for(const d of [...tournOpps(),...starterOpps()]){const n=d.L.filter(l=>want.has(l.k)).length;if(n>bs){bs=n;best=d}}
   if(bs<3&&want.size===3){try{const all={};Object.values(S.cards).forEach(c=>all[c.k]=c.type==='Legend'?(want.has(c.k)?1:0):3);
     const r=seedDecks(all,{pop:{},n:0,curve:null}).res.filter(x=>x.list.length>=40&&x.L.every(l=>want.has(l.k)));if(r.length)best={L:r[0].L,list:r[0].list,gen:1}}catch(e){}}
@@ -3864,7 +3938,7 @@ function renderMatches(){const b=$('#matchBox');if(!b)return;S.matches=S.matches
   const lsel=i=>`<select class="mL" data-i="${i}" style="max-width:100%"><option value="">Legend ${i+1}…</option>${legs.map(l=>`<option value="${esc(l.k)}">${esc(l.n)}</option>`).join('')}</select>`;
   let h=mine.length?`<div style="background:var(--card);border:1px solid var(--line);border-left:3px solid var(--y);padding:12px 14px;margin:10px 0"><p class="small"><b>Log a match</b></p>
     <div class="bar" style="flex-wrap:wrap"><label class="small">My deck <select id="mMine" style="max-width:100%">${mine.map((d,i)=>`<option value="${i}">${esc(d.nm)}</option>`).join('')}</select></label>
-    <label class="small">Their deck <select id="mOpp" style="max-width:100%"><option value="L">Pick their Legends</option><optgroup label="Tournament decks">${TOURN.map((t,i)=>`<option value="t${i}">${esc(t.t)}</option>`).join('')}</optgroup><optgroup label="Starter decks">${STARTERS.map((s,i)=>`<option value="s${i}">${esc(s.name)} starter</option>`).join('')}</optgroup></select></label></div>
+    <label class="small">Their deck <select id="mOpp" style="max-width:100%"><option value="L">Pick their Legends</option><option value="U">Don't know</option><optgroup label="Tournament decks">${TOURN.map((t,i)=>`<option value="t${i}">${esc(t.t)}</option>`).join('')}</optgroup><optgroup label="Starter decks">${STARTERS.map((s,i)=>`<option value="s${i}">${esc(s.name)} starter</option>`).join('')}</optgroup></select></label></div>
     <div class="bar" id="mLegs" style="flex-wrap:wrap">${[0,1,2].map(lsel).join('')}</div>
     <div class="bar" style="flex-wrap:wrap"><label class="small">I went <select id="mFirst"><option value="">not sure</option><option value="1">first</option><option value="0">second</option></select></label>
     <button data-res="1">I won</button><button class="ghost" data-res="0">I lost</button><button class="ghost" data-res=".5">Draw</button></div><p class="small muted" id="mMsg"></p></div>`
@@ -3876,16 +3950,17 @@ function renderMatches(){const b=$('#matchBox');if(!b)return;S.matches=S.matches
       if(c!=null){const gap=real-c;v=g.n<5?`Simulator: ${Math.round(c*100)}%. Need 5 or more games before the gap means much.`:Math.abs(gap)<.15?`Simulator: ${Math.round(c*100)}%. Close to your real results.`:`Simulator: ${Math.round(c*100)}%. It ${gap<0?'overrates':'underrates'} your deck here by ${Math.round(Math.abs(gap)*100)} points, so a card or line in this matchup probably plays differently at a real table.`}
       return `<div class="dl" style="display:block"><span>${esc(g.k)}</span><i style="display:block">${g.w}-${g.l}${g.d?'-'+g.d:''} (${Math.round(real*100)}%)${v?' · '+esc(v):''}</i></div>`}).join('')}</div>
     <div class="bar"><button class="ghost" id="mCal">${MC?'Compare again':'Compare with the simulator'}</button></div><p class="small muted" id="mCalMsg"></p>
-    <p class="small muted">The comparison doesn't quietly retune the bots. It shows you where the simulator disagrees with real games. The ${fieldOpps().length} different rival deck${fieldOpps().length===1?'':'s'} you've logged join both bots' practice field.${M.some(m=>!m.ot&&m.os==null)?' When you only pick Legends, the app uses a tournament deck with those Legends, or builds a likely list from them.':''}</p>
+    <p class="small muted">The comparison doesn't quietly retune the bots. It shows you where the simulator disagrees with real games. The ${fieldOpps().length} different rival deck${fieldOpps().length===1?'':'s'} you've logged join both bots' practice field.${M.some(m=>!m.ot&&m.os==null&&m.oL)?' When you only pick Legends, the app uses a tournament deck with those Legends, or builds a likely list from them.':''}</p>
     <h3>Logged matches</h3><div class="cols">${M.slice(0,30).map((m,i)=>`<div class="dl"><span>${m.r===1?'Won':m.r===0?'Lost':'Draw'}: ${esc(m.dn)} vs ${esc(oppName(m))}${m.first!=null?` (went ${m.first?'first':'second'})`:''}</span><i>${new Date(m.t).toLocaleDateString()} <button class="ghost" data-mdel="${i}" style="min-height:0;padding:2px 8px" aria-label="Delete this match">${ico('x')}</button></i></div>`).join('')}</div>`}
   else h+='<p class="small muted">No matches logged yet.</p>';
   b.innerHTML=h;
   const op=$('#mOpp');if(op)op.onchange=()=>{$('#mLegs').hidden=op.value!=='L'};
   b.querySelectorAll('[data-res]').forEach(x=>x.onclick=()=>{const d=mine[+$('#mMine').value],v=op.value;const m={t:Date.now(),dn:d.nm,L:d.L,list:d.list,r:+x.dataset.res,first:$('#mFirst').value===''?null:+$('#mFirst').value};
     if(v==='L'){const ks=[...b.querySelectorAll('.mL')].map(s=>s.value).filter(Boolean);if(new Set(ks).size!==3){$('#mMsg').textContent='Pick all 3 of their Legends, choom.';return}m.oL=ks;m.on=ks.map(k=>S.cards[k]?.base||S.cards[k]?.n).join(' / ')}
+    else if(v==='U')m.on='Unknown deck';
     else if(v[0]==='t'){const t=TOURN[+v.slice(1)];m.ot=t.t;m.oL=t.L.slice();m.on=t.t.split(' · ').slice(0,2).join(' by ')}
     else{const i=+v.slice(1);m.os=i;m.on=(STARTERS[i]||{}).name+' starter'}
-    S.matches.unshift(m);MC=null;saveMatches();renderMatches();$('#mMsg').textContent='Logged. Preem.'});
+    S.matches.unshift(m);MC=null;saveMatches();renderMatches();try{bpCard()}catch(e){}$('#mMsg').textContent='Logged. Preem.'});
   b.querySelectorAll('[data-mdel]').forEach(x=>x.onclick=()=>{S.matches.splice(+x.dataset.mdel,1);MC=null;saveMatches();renderMatches()});
   const cal=$('#mCal');if(cal)cal.onclick=async()=>{cal.disabled=true;$('#mCalMsg').textContent='Running the same matchups in the simulator…';const g={};let exp=0;
     for(const m of M){const k=m.dn+' vs '+oppName(m);if(g[k]==null){const me=labDeck({L:m.L,list:m.list}),o=oppModel(m);g[k]=o&&me.L.length===3?await wrA('P',me,[o],200,4321,DEEPW()):null}
