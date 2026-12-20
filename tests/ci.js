@@ -10,6 +10,7 @@ const test = src.slice(0, i) + 'renderAll();\nwindow.__T={S,g:(n)=>eval(n)};\n}'
 const file = path.join(os.tmpdir(), 'deck-choom-test.html'); fs.writeFileSync(file, test);
 const RULES = require('./rules.json');
 const CARDS = require('./card-cases.js');
+const CARDS2 = require('./card-cases2.js');
 const WATCH = require('./watchers.js');
 // more games on the nightly run (set by .github/workflows/checks.yml)
 const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES || 150;
@@ -45,6 +46,7 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
     return out
   });
   let CR; try { CR = await p.evaluate(CARDS) } catch (e) { CR = { error: e.message } }
+  try { Object.assign(CR, await p.evaluate(CARDS2)) } catch (e) { CR.cases2 = 'error: ' + e.message }
   // on DAEMON's turn in Play, a card that lets you (the rival) choose stops and asks you; the turn then runs again with your answer
   let RC; try { RC = await p.evaluate(async () => { const g = window.__T.g, S = window.__T.S; localStorage.setItem('dcShowOff', '1'); location.hash = '#practice';
     g('pxStart')(0, -1, 'normal', 1, 0, 'daemon'); const PX = g('PX'), D = PX.D, H = PX.H, c = S.cards['fool on the hill']; D.hand = [c, c, c]; D.ed = 6; H.left = 0; PX.cur = 1; PX.t = 2; PX.ph = 'x';

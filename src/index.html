@@ -832,7 +832,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.20-4'; // bump on every change: date plus a number
+const APPV='2026.12.20-5'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
@@ -1478,7 +1478,8 @@ function player(d,r,W,noMull){
 const SC=p=>p.g.reduce((a,x)=>a+x.v,0),scEven=p=>p.g.length>0&&SC(p)%2===0,n8=p=>p.g.filter(x=>x.v>=8).length;
 let GID=0;function gainGig(p,d,r){p.g.push({s:d,v:1+(r()*d|0),id:++GID});if(p.opp)gigSet(p,p.opp);else p.gigs=p.g.length}
 // Kerry Eurodyne (Axe, Attitude, Audience): may reroll the Gig die just rolled; a min or max roll draws 1 (3 on a d20)
-function kerryRoll(p,r,auto,re){if(!p.L.some(l=>l.up&&!l.gone&&l.f.kaa))return;const x=p.g[p.g.length-1];if(!x)return;if(auto?x.v<x.s/2:re){x.v=1+(r()*x.s|0);LG(p,`Kerry Eurodyne rerolls it: ${x.v}`)}if(x.v===1||x.v===x.s){const n=x.s===20?3:1;draw(p,n);LG(p,`Kerry Eurodyne: draw ${n}`)}}
+function kerryRoll(p,r,auto,re){if(!p.L.some(l=>l.up&&!l.gone&&l.f.kaa))return;const x=p.g[p.g.length-1];if(!x)return;// each roll that lands on min or max draws, the first roll too even if it is then rerolled
+  const mm=()=>{if(x.v===1||x.v===x.s){const n=x.s===20?3:1;draw(p,n);LG(p,`Kerry Eurodyne: draw ${n}`)}};mm();if(auto?x.v<x.s/2:re){x.v=1+(r()*x.s|0);LG(p,`Kerry Eurodyne rerolls it: ${x.v}`);mm()}}
 // in Overtime the first player to hold more Gigs than the rival (the majority) wins at that moment, even mid-turn
 function gigSet(p,o){p.gigs=p.g.length;o.gigs=o.g.length;if(p.ot&&!p.otW&&!o.otW&&p.gigs!==o.gigs)(p.gigs>o.gigs?p:o).otW=1}
 function stealGigs(p,o,n,u,ap){const got=[];const ok=x=>!(u&&o.cfT&&x.v>ap)&&!(u&&u.leg&&o.wbT&&x.v<ap);for(let i=0;i<n;i++){let bi=-1;o.g.forEach((x,j)=>{if(ok(x)&&(bi<0||x.v>o.g[bi].v))bi=j});if(bi<0)break;{const c=o.g.filter(ok),y=PICK(p,c,o.g[bi],{q:'Steal which Gig?',lab:LGg});if(y)bi=o.g.indexOf(y)}
@@ -1486,6 +1487,8 @@ function stealGigs(p,o,n,u,ap){const got=[];const ok=x=>!(u&&o.cfT&&x.v>ap)&&!(u
   const x=o.g.splice(bi,1)[0];p.g.push(x);got.push(x)}gigSet(p,o);return got}
 const nsOf=(p,u,ap)=>ap<=0?0:1+Math.floor(ap/10);
 function gUp(p,n){if(!p.g.length)return 0;const x0=p.g.reduce((a,b)=>(b.s-b.v)>(a.s-a.v)?b:a),c=p.g.filter(x=>x.v<x.s);const x=PICK(p,c,x0,{q:`Raise which of your Gigs (up to ${n})?`,lab:LGg})||x0;const d=Math.min(n,x.s-x.v);x.v+=d;return d}
+// "Decrease a Gig" (Trust No One, Dying Night, Wakako Okada) can be any Gig: on your own turn you pick yours or the rival's; the bot keeps lowering the rival's best one
+function gLowAny(p,o,n){const all=[...p.g.filter(x=>x.v>1).map(x=>({q:p,x})),...o.g.filter(x=>x.v>1).map(x=>({q:o,x}))];if(!(p.human&&PQ)||!all.length)return gLow(o,n);const d0=all.filter(a=>a.q===o).sort((a,b)=>b.x.v-a.x.v)[0]||all[0];const t=PICK(p,all,d0,{q:`Lower which Gig (by up to ${n})?`,lab:a=>(a.q===p?'Your ':'Rival ')+LGg(a.x)})||d0;const d=Math.min(n,t.x.v-1);t.x.v-=d;if(d>0&&t.q===o)mrec(o);return d}
 function gLow(o,n){if(!o.g.length)return 0;const x0=o.g.reduce((a,b)=>b.v>a.v?b:a),c=o.g.filter(x=>x.v>1);const x=PICK(o.human||o.sim?null:HU,c,x0,{q:`Lower which rival Gig (up to ${n})?`,lab:LGg})||x0;const d=Math.min(n,x.v-1);x.v-=d;if(d>0)mrec(o);return d}
 // adjust a Gig: raise one of yours or lower a rival's (your choice on your turn)
 function gAdj(p,o,n){const up=p.g.some(x=>x.v<x.s),dn=!!o&&o.g.some(x=>x.v>1);if(!up&&!dn)return 0;let m=up?'up':'dn';if(up&&dn)m=PICK(p,['up','dn'],'up',{q:`Adjust a Gig by ${n>1?'up to '+n:'1'}:`,lab:x=>x==='up'?'Raise one of your Gigs':'Lower a rival Gig'});return m==='up'?gUp(p,n):gLow(o,n)}
@@ -1747,7 +1750,7 @@ function atkTrig(p,o,u,ap,X){if(u.f.ad)draw(p,u.f.ad);if(u.f.ess&&SC(p)>SC(o))di
   if(u.f.sasha&&p.lib.length){const c=p.lib.pop();p.hand.push(c);u.pump=(u.pump||0)+(c.cost??0);LG(p,`${cn(u)} reveals ${c.n}: +${c.cost??0} power`)}
   if(u.f.pstf&&discardLow(p,o)){const n=p.L.filter(l=>l.up&&!l.gone).length;if(n)draw(p,n)}
   if(u.f.kir&&p.human){const d=p.L.filter(l=>!l.up&&!l.gone&&!l.seen);if(d.length){const l=PICK(p,d,d[0],{q:'Kiroshi Optics: look at which of your face-down Legends?',lab:l=>'Face-down Legend '+(p.L.indexOf(l)+1)});l.seen=1;LG(p,`Kiroshi Optics: you look at face-down Legend ${p.L.indexOf(l)+1}: ${l.c.n}`)}}
-  if(u.f.gupA)gAdj(p,o,1);if(u.f.dn)gLow(o,2);
+  if(u.f.gupA)gAdj(p,o,1);if(u.f.dn)gLowAny(p,o,2);
   if(u.f.plc&&!p.human){const pr=p.hand.filter(c=>c.type==='Program').sort((a,b)=>value(p,o,a)-value(p,o,b))[0];const tt=o.field.slice().sort((a,b)=>threat(b)-threat(a))[0];if(pr&&tt&&threat(tt)>=4){p.hand.splice(p.hand.indexOf(pr),1);p.trash.push(pr);LG(p,`${cn(u)} discards ${pr.n} to bottom-deck ${cn(tt)}`);bottomDeck(o,tt)}}
   if(u.f.pepe&&pairs(p)){let n=2;for(const l of p.L)if(n&&l.spent&&!l.gone&&l.c.tags&&l.c.tags.includes('Merc')){l.spent=false;X.money++;n--;LG(p,`${cn(u)} readies ${l.c.n}`)}}
   }
@@ -1945,7 +1948,8 @@ function play(p,o,c,r){const f=fx(c);
   p.trash.push(c);if(playGig(p,o,f)){if(f.d)draw(p,f.d);return}const all=o.field;const pick=(a,q)=>{a.sort((x,y)=>threat(y)-threat(x));return PICK(p,a,a[0],{q:q||'Choose a rival Unit',lab:LU})};
   if(f.so){p.so=1;LG(p,'Safety Override: the next of your Units that loses a fight defeats its opponent too')}if(f.afd){p.afd=1;LG(p,'Appetite for Destruction: the next of your Units that wins a fight by 3+ also steals a Gig')}
   if(f.det){let t=bestGear(o,f.det);if(p.human&&PQ){const gs=[];for(const x of o.field)for(const g of (x.gl||[]))if((g.pow??1)<=f.det)gs.push({u:x,g});t=PICK(p,gs,t&&gs.find(a=>a.g===t.g&&a.u===t.u),{q:`Defeat which rival Gear (power ${f.det} or less)?`,lab:a=>`${a.g.n} (on ${cn(a.u)})`})}if(t)unequip(o,t.u,t.g);return}if(f.so){p.so=1;return}if(f.afd){p.afd=1;return}
-  if(f.bd0){const z=all.filter(u=>eff(u)<=0),both=f.bd0===2?SC(p)<SC(o):p.g.some(x=>x.s===4&&x.v===1);if(both){LG(p,`${c.n}: both effects`);if(f.bd0===2){z.forEach(u=>bottomDeck(o,u));o.field.forEach(u=>u.debuff=(u.debuff||0)+5)}else{if(z.length)bottomDeck(o,pick(z,'Bottom-deck which power 0 rival Unit?'));const t=PICK(p,o.field.slice(),o.field.slice().sort((x,y)=>threat(y)-threat(x))[0],{q:'Which rival Unit gets -4 power?',lab:LU});if(t)t.debuff=(t.debuff||0)+4}return}if(z.length&&PICK(p,['bd','deb'],'bd',{q:`${c.n}: choose one`,lab:x=>x==='bd'?(f.bd0===2?`Bottom-deck all power 0 rival Units (${z.length})`:'Bottom-deck a power 0 rival Unit'):(f.bd0===2?'All rival Units get -5 power':`A rival Unit gets -${f.deb} power`)})==='bd'){if(f.bd0===2)z.forEach(u=>bottomDeck(o,u));else bottomDeck(o,pick(z,'Bottom-deck which power 0 rival Unit?'));return}}
+  if(f.bd0){const z=all.filter(u=>eff(u)<=0),both=f.bd0===2?SC(p)<SC(o):p.g.some(x=>x.s===4&&x.v===1);if(both){LG(p,`${c.n}: both effects`);// in printed order: first the power loss, then bottom-deck the Units it left at 0
+    if(f.bd0===2){o.field.forEach(u=>u.debuff=(u.debuff||0)+5);o.field.filter(u=>eff(u)<=0).forEach(u=>bottomDeck(o,u))}else{const th=o.field.slice().sort((x,y)=>threat(y)-threat(x)),t=PICK(p,o.field.slice(),th.find(u=>eff(u)>0&&eff(u)<=f.deb)||th[0],{q:'Which rival Unit gets -4 power?',lab:LU});if(t)t.debuff=(t.debuff||0)+f.deb;const z2=o.field.filter(u=>eff(u)<=0);if(z2.length)bottomDeck(o,pick(z2,'Bottom-deck which power 0 rival Unit?'))}return}if(z.length&&PICK(p,['bd','deb'],'bd',{q:`${c.n}: choose one`,lab:x=>x==='bd'?(f.bd0===2?`Bottom-deck all power 0 rival Units (${z.length})`:'Bottom-deck a power 0 rival Unit'):(f.bd0===2?'All rival Units get -5 power':`A rival Unit gets -${f.deb} power`)})==='bd'){if(f.bd0===2)z.forEach(u=>bottomDeck(o,u));else bottomDeck(o,pick(z,'Bottom-deck which power 0 rival Unit?'));return}}
   if(f.deb){const a=bestAtk(p);const c0=all.filter(u=>u.spent&&eff(u)>=a&&eff(u)-f.deb<a).sort((x,y)=>threat(y)-threat(x));const t=PICK(p,all.slice(),c0[0],{q:`Which rival Unit gets -${f.deb} power?`,lab:LU});if(t)t.debuff=(t.debuff||0)+f.deb}
   else if(f.ubond){const mc=p.field.filter(u=>!u.spent).sort((a,b)=>threat(a)-threat(b)),mine=PICK(p,mc,mc[0],{q:'Bottom-deck which of your ready Units?',lab:LU});const t=mine?pick(all.filter(u=>u.spent),'Bottom-deck which spent rival Unit?'):null;if(mine&&t){bottomDeck(p,mine);bottomDeck(o,t)}}
   else if(f.noc){const sl=p.L.find(l=>l.up&&!l.gone&&l.f.solo&&l.c.cost!=null),thr=all.filter(u=>!u.f.noatk).sort((a,b)=>threat(b)-threat(a))[0],m=PICK(p,['d','nat','solo'],sl&&p.X&&p.X.money>=sl.c.cost-2?'solo':thr&&threat(thr)>=7?'nat':'d',{q:`${c.n}: choose one`,lab:x=>x==='d'?'Draw 2':x==='nat'?"A rival Unit can't attack until your next turn":'Your Legends Go Solo for 2 less this turn'});if(m==='d')draw(p,2);else if(m==='nat'){const t=pick(all.filter(u=>!u.f.noatk),"Which rival Unit can't attack?");if(t)t.nat=true}else{p.nocS=1;LG(p,'Go Solo costs 2 less this turn')}}
@@ -1975,7 +1979,7 @@ function play(p,o,c,r){const f=fx(c);
 }
 function playGig(p,o,f){let did=0;
   if(f.gup){did=1;if(f.dd||f.gupA)gAdj(p,o,f.gup);else gUp(p,f.gup);if(f.d8&&n8(p))draw(p,1);if(f.dd&&new Set(p.g.map(x=>x.v)).size>=2)draw(p,1)}
-  if(f.glow){did=1;gLow(o,f.glow);if(f.dmin&&p.g.some(x=>x.v===1))draw(p,1)}
+  if(f.glow){did=1;gLowAny(p,o,f.glow);if(f.dmin&&p.g.some(x=>x.v===1))draw(p,1)}
   if(f.gpair&&p.g.length>=2){did=1;let hi=p.g.reduce((a,b)=>b.v>a.v?b:a);let lo=p.g.filter(x=>x!==hi&&x.s>=hi.v).sort((a,b)=>a.v-b.v)[0];if(p.human&&PQ){lo=PICK(p,p.g.slice(),lo,{q:'Set which of your Gigs?',lab:LGg});const cs=p.g.filter(x=>x!==lo&&x.v<=lo.s);hi=PICK(p,cs,cs.includes(hi)?hi:cs[0],{q:`Set it to the value of which Gig?`,lab:LGg})}if(lo&&hi)lo.v=hi.v;if(new Set(p.g.map(x=>x.v)).size<p.g.length)draw(p,1)}
   if(f.gswap&&o.g.length&&p.g.length){let lo=p.g.reduce((a,b)=>b.v<a.v?b:a),hi=o.g.reduce((a,b)=>b.v>a.v?b:a);if(p.human&&PQ){lo=PICK(p,p.g.slice(),hi.v>lo.v?lo:null,{q:'Trade which of your Gigs?',lab:LGg,none:"Don't trade"});hi=lo?PICK(p,o.g.slice(),hi,{q:'For which rival Gig?',lab:LGg}):null}if(lo&&hi&&(p.human||hi.v>lo.v)){p.g[p.g.indexOf(lo)]=hi;o.g[o.g.indexOf(hi)]=lo;mrec(o)}}
   return did}
@@ -3264,7 +3268,7 @@ function pxAbils(){const H=PX.H,D=PX.D,X=PX.X,out=[];if(!X||!(PX.ph==='main'||PX
   H.L.forEach((l,i)=>{if(!l.up||l.gone||l.spent)return;const f=l.f,k='l:'+i,sp=()=>{l.spent=true;X.money--;legSpent(H)};
     if(f.lgup&&H.g.some(x=>x.v<x.s))add(k,'Spend: raise one of your Gigs by up to 2',1,()=>{sp();const d=gUp(H,2);LG(H,`${l.c.n} raises a Gig by ${d}`)});
     if(f.lmu){if(H.g.some(x=>x.v<x.s))add(k,'Spend: raise one of your Gigs by 1',1,()=>{sp();gUp(H,1);LG(H,`${l.c.n} raises a Gig by 1`)});if(D.g.some(x=>x.v>1))add(k,"Spend: lower a rival Gig by 1",1,()=>{sp();gLow(D,1);LG(H,`${l.c.n} lowers a rival Gig by 1`)})}
-    if(f.lglow&&D.g.some(x=>x.v>1))add(k,"Spend: lower a rival Gig by up to 2",1,()=>{sp();const d=gLow(D,2);LG(H,`${l.c.n} lowers a rival Gig by ${d}`)});
+    if(f.lglow&&(D.g.some(x=>x.v>1)||H.g.some(x=>x.v>1)))add(k,"Spend: lower a Gig by up to 2",1,()=>{sp();const d=gLowAny(H,D,2);LG(H,`${l.c.n} lowers a Gig by ${d}`)});
     if(f.ddq)H.field.filter(u=>(u.gear||0)>0).forEach(u=>add(k,`1, Spend: ${cn(u)} gets +${u.gear} power`,2,()=>{sp();X.money--;u.pump=(u.pump||0)+u.gear;LG(H,`Dum Dum: ${cn(u)} gets +${u.gear} power`)}));
     if(f.gvb)H.field.filter(u=>!u.f.blk&&(u.c?.cost??9)<=4).forEach(u=>add(k,`1, Spend: ${cn(u)} gets Blocker`,2,()=>{sp();X.money--;u.f.blk=(u.f.blk||0)+1;u.tblk=1;if(pairs(H))u.dx=(u.dx||0)+1;LG(H,`Goro Takemura gives ${cn(u)} Blocker${pairs(H)?' and +1 power':''}`)}));
     if(f.hswap&&H.g.length&&D.g.length){add(k,'Spend: swap one of your Gigs with a rival Gig',1,()=>{sp();const lo=PICK(H,H.g.slice(),H.g[0],{q:'Swap which of your Gigs?',lab:LGg}),hi=PICK(H,D.g.slice(),D.g[0],{q:'For which rival Gig?',lab:LGg});H.g[H.g.indexOf(lo)]=hi;D.g[D.g.indexOf(hi)]=lo;LG(H,`Hanako swaps your ${lo.v} Gig for the rival's ${hi.v}`);mrec(D)})}
