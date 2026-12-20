@@ -37,4 +37,6 @@ module.exports = ()=>{const g=window.__T.g,S=window.__T.S,out={};
  {const a=P(),o=P();link(a,o);const z=U(a,'Swordwise Huscle'),y=U(o,'La Llorona: Ghost of the Past',{spent:true});g('fight')(a,o,z,y,3);t.tie=!o.field.includes(y)&&!a.field.includes(z)}
  // 11 Appetite for Destruction respects Chrome Fang
  {const a=P(),o=P();link(a,o);o.cfT=1;G(o,[[12,11]]);a.afd=1;const z=U(a,'Swordwise Huscle'),y=U(o,'Secondhand Bombus',{spent:true});g('fight')(a,o,z,y,3);t.afdCF=o.g.length===1}
+ // 12 a Program played for free (Lizzy Wizzy) lets Jacked-In Voodoo Boy attack and triggers Judy Álvarez (Braindance Maestro)
+ {const a=P(),o=P();link(a,o);L(a,'Judy Álvarez: Braindance Maestro');const vb=U(a,'Jacked-In Voodoo Boy');a.trash=[C('Trust No One')];G(o,[[6,4]]);g('play')(a,o,C('Lizzy Wizzy: Delicate Weapon'),g('rng')(1));t.freeProg=a.progP===1&&(vb.pump||0)+(a.field[1].pump||0)===1&&g('atkList')(a,o).includes(vb)}
  return t};

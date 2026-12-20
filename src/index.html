@@ -1641,7 +1641,6 @@ function options(p,o,X){const W=p.W,out=[];const resv=resvAmt(p,o);
 function doPlay(p,o,x,X,r){
   if(x.solo){const l=x.solo;X.money-=soloCost(p,o,l);l.gone=true;const u={c:l.c,p:l.c.pow,lag:false,spent:false,f:{...l.f},gear:0,gl:[],ent:1,leg:1,rdyA:l.rdyA===1?1:0};for(const g of (l.gl||[])){u.p+=Math.max(0,g.pow??1);u.gear++;u.gl.push(g);const gf=fx(g);for(const k in gf)u.f[k]=(u.f[k]||0)+gf[k]}l.gl=[];p.field.push(u);LG(p,`Goes Solo with ${l.c.n}`);if(l.f.skill&&o.field.length){const t0=o.field.reduce((a,b)=>threat(b)>threat(a)?b:a),t=PICK(p,o.field,t0,{q:'Defeat which rival Unit?',lab:LU})||t0;kill(o,t,p)}return}
   const best=x.c;X.money-=pCost(p,best,o);if(best.type==='Program')p.progP=1;if(best.type==='Program'&&pdA(p)){p.pdUsed=1;X.money-=spendLeg(p,'pdisc')}p.hand.splice(p.hand.indexOf(best),1);LG(p,`Plays ${best.n}${best.type==='Unit'?` (power ${best.pow??0})`:''}`);if(best.type==='Gear'&&hasT(best,/cyberware/i))p.cyb=1;play(p,o,best,r);
-  if(best.type==='Program'&&hasT(best,/braindance/i)&&p.L.some(l=>l.up&&!l.gone&&l.f.jbd)){const u0=p.field.filter(u=>!u.lag&&!u.spent).sort((a,b)=>b.p-a.p)[0]||p.field[0],u=PICK(p,p.field.slice(),u0,{q:'Judy Álvarez: which Unit gets +1 power?',lab:LU});if(u){u.pump=(u.pump||0)+1;u.dx=(u.dx||0);LG(p,`Judy Alvarez: ${cn(u)} gets +1 power`)}}
   if(best.type==='Unit'&&!p.human){const u=p.field[p.field.length-1],l=p.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.jrr);if(u&&u.lag&&l&&X.money>=jrrC(p)+1&&o.field.some(x=>x.spent&&eff(x)<atkPow(p,u)+(hasT(u.c,/rocker/i)?2:0)&&threat(x)>=3)){X.money-=jrrC(p)+1;l.spent=true;legSpent(p);jrrGo(p,u)}}
   if(!p.jpo&&legUp(p,'jpo')&&best.type!=='Program'&&best.col.includes('Blue')){p.jpo=1;jpoLow(p)}}
 // Jackie Welles (Pour One Out For Me): you may lower one of YOUR Gigs by up to 2; if it becomes a min Gig (1), draw 1
@@ -1920,6 +1919,8 @@ function play(p,o,c,r){const f=fx(c);
     if(f.sdo){u.lag=false;u.gigNo=1}
     return}
   if(c.type==='Gear'){equip(p,c,o);return}
+  // any Program played, also for free (Lizzy Wizzy, Judy Álvarez, Alt Cunningham): Jacked-In Voodoo Boy may attack, Judy Álvarez (Braindance Maestro) gives +1 power
+  p.progP=1;if(hasT(c,/braindance/i)&&p.L.some(l=>l.up&&!l.gone&&l.f.jbd)&&p.field.length){const u0=p.field.filter(u=>!u.lag&&!u.spent).sort((a,b)=>b.p-a.p)[0]||p.field[0],u=PICK(p,p.field.slice(),u0,{q:'Judy Álvarez: which Unit gets +1 power?',lab:LU});if(u){u.pump=(u.pump||0)+1;LG(p,`Judy Alvarez: ${cn(u)} gets +1 power`)}}
   p.trash.push(c);if(playGig(p,o,f)){if(f.d)draw(p,f.d);return}const all=o.field;const pick=(a,q)=>{a.sort((x,y)=>threat(y)-threat(x));return PICK(p,a,a[0],{q:q||'Choose a rival Unit',lab:LU})};
   if(f.so){p.so=1;LG(p,'Safety Override: the next of your Units that loses a fight defeats its opponent too')}if(f.afd){p.afd=1;LG(p,'Appetite for Destruction: the next of your Units that wins a fight by 3+ also steals a Gig')}
   if(f.det){let t=bestGear(o,f.det);if(p.human&&PQ){const gs=[];for(const x of o.field)for(const g of (x.gl||[]))if((g.pow??1)<=f.det)gs.push({u:x,g});t=PICK(p,gs,t&&gs.find(a=>a.g===t.g&&a.u===t.u),{q:`Defeat which rival Gear (power ${f.det} or less)?`,lab:a=>`${a.g.n} (on ${cn(a.u)})`})}if(t)unequip(o,t.u,t.g);return}if(f.so){p.so=1;return}if(f.afd){p.afd=1;return}
