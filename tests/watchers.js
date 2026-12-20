@@ -58,7 +58,7 @@ module.exports = { watch: (N)=>{const g=window.__T.g;const V={};const bad=(k,m)=
    return res}`);
  const gm=g('game');const T=g('tournOpps()');const W={...g("WD")};let n=0,draws=0,why={},tb=0;const t0=Date.now();
  g('LOG=[]');
- for(let k=0;k<N&&Date.now()-t0<240000;k++){g('LOG.length=0');const r=gm(T[k%T.length],T[(k*13+5)%T.length],7000+k,k%2==0,W,W);n++;if(r===.5)draws++;const L=g('LOG');const e=L.find(x=>x.end!==undefined);if(e)why[e.why]=(why[e.why]||0)+1;
+ for(let k=0;k<N&&Date.now()-t0<(N>1000?1500000:240000);k++){g('LOG.length=0');const r=gm(T[k%T.length],T[(k*13+5)%T.length],7000+k,k%2==0,W,W);n++;if(r===.5)draws++;const L=g('LOG');const e=L.find(x=>x.end!==undefined);if(e)why[e.why]=(why[e.why]||0)+1;
    // 7-Gig win: winner had 7 at the start of its turn (checked by game)
  }
  g('LOG=null');
@@ -73,5 +73,5 @@ module.exports = { watch: (N)=>{const g=window.__T.g;const V={};const bad=(k,m)=
   return window.__mp(p,o,r,X)}`);
  const W={...g('WD')};W.look=2;
  const gm=g('game');const t0=Date.now();let n=0;
- for(let k=0;k<N&&Date.now()-t0<240000;k++){gm(T[k%T.length],T[(k*17+3)%T.length],9100+k,k%2==0,W,W);n++}
+ for(let k=0;k<N&&Date.now()-t0<(N>1000?1500000:240000);k++){gm(T[k%T.length],T[(k*17+3)%T.length],9100+k,k%2==0,W,W);n++}
  out.games=n;out.look=W.look;out.lkA=W.lkA;return out} };

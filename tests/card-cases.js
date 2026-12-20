@@ -114,4 +114,6 @@ module.exports = ()=>{const g=window.__T.g,S=window.__T.S,out={};
  {const a=P(),o=P();link(a,o);const l=L(a,'V: Corporate Exile');const c0=g('soloCost')(a,o,l);U(o,'Swordwise Huscle');g('equip')(o,C('Riot Shield'),a);t2.riot=g('soloCost')(a,o,l)===c0+2}
  // Trauma Team Operatives costs 1 less per Unit in your trash, min 1
  {const a=P(),o=P();link(a,o);a.trash=Array.from({length:9},()=>C('Swordwise Huscle'));t2.tto=g('pCost')(a,C('Trauma Team Operatives'),o)===1}
+ // the live rule checker catches an illegal attack (a Unit with Lag) and logs it
+ {const a=P(),o=P();link(a,o);g('RKLOG=[]');const u=U(a,'Swordwise Huscle',{lag:true});G(o,[[6,2]]);g('doAtk')(a,o,u,3,'gig',{money:0});t2.rkCatch=g('RKLOG').length===1&&/Lag/.test(g('RKLOG')[0]);g('RKLOG=[]')}
  return Object.assign(t,t2)};
