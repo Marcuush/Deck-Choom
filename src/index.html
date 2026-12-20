@@ -840,7 +840,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.20-6'; // bump on every change: date plus a number
+const APPV='2026.12.20-7'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
@@ -1523,6 +1523,8 @@ function breach(p,o,u){const m=brchT(p,o,u);if(!m.length)return false;if(!p.sim&
   if(o.field.some(z=>z.f.amd)){const hm=o.hand.filter(c=>(c.cost??-1)===x.v);if(hm.length){const d0=hm.reduce((a,b)=>value(o,p,b)<value(o,p,a)?b:a),dc=PICK(o,hm,d0,{q:`Alt Cunningham: discard a card costing ${x.v} so your ${LGg(x)} isn't stolen?`,lab:LC,none:'No'});if(dc){o.hand.splice(o.hand.indexOf(dc),1);o.trash.push(dc);LG(o,`Alt Cunningham: discards ${dc.n}, the Gig isn't stolen`);LG(p,`${cn(u)} Breaches, but the Gig isn't stolen`);return true}}}
   o.g.splice(o.g.indexOf(x),1);p.g.push(x);gigSet(p,o);u.stole=1;if(u.cpsy)u.cpsyH=1;mrec(o);LG(p,`${cn(u)} Breaches and steals a ${LGg(x)}`);
   const c=discardLow(o,p);if(c&&p.g.some(y=>y.v===(c.cost??-1)))discardLow(o,p);return true}
+// Goro Takemura (Vengeful Bodyguard): when a friendly Unit uses Blocker, you may discard 1 to draw 1
+function gvbBlk(q,o){if(!q.hand.length||!q.L.some(l=>l.up&&!l.gone&&l.f&&l.f.gvb))return;let c=null;if(q.human){if(!PQ)return;c=PICK(q,q.hand.slice(),null,{q:'Goro Takemura: discard 1 to draw 1?',lab:LC,none:'No'})}else{const c0=q.hand.reduce((a,b)=>value(q,o||NOP,b)<value(q,o||NOP,a)?b:a);if(value(q,o||NOP,c0)<1.5)c=c0}if(!c)return;q.hand.splice(q.hand.indexOf(c),1);q.trash.push(c);LG(q,`Goro Takemura: discards ${c.n}, draws 1`);draw(q,1)}
 function discardLow(q,o){if(!q.hand.length)return null;const ov=o||NOP,c0=q.hand.reduce((a,b)=>value(q,ov,b)<value(q,ov,a)?b:a),c=PICK(q,q.hand,c0,{q:'Discard which card?',lab:LC})||c0;q.hand.splice(q.hand.indexOf(c),1);q.trash.push(c);LG(q,`Discards ${c.n}`);return c}
 // pay a Quick cost: from this turn's money on your own turn, from the Eddies you kept on the rival's turn
 function qPay(q,n){if(q.X&&q.X.money>=n){q.X.money-=n;return true}if(!q.X&&(q.left||0)>=n){q.left-=n;return true}return false}
@@ -1721,7 +1723,7 @@ function doAtk0(p,o,u,ap,t,X){const unb=u.f.mt0&&SC(p)<SC(o);
   let b=unb?null:o.field.filter(x=>!x.spent&&x.f.blk).sort((a,b2)=>b2.p-a.p)[0];
   // Goro Takemura (Vengeful Bodyguard): Quick 1, Spend: a cost 4 or less Unit gets Blocker
   if(!b&&!unb&&!o.human){const gl=o.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.gvb),c=gl&&o.field.filter(x=>!x.spent&&!x.lag&&(x.c?.cost??9)<=4&&(eff(x)>=ap||o.gigs<=2)).sort((a,b2)=>eff(b2)-eff(a))[0];if(c&&qPay(o,2)){gl.spent=true;legSpent(o);LG(o,`Goro Takemura gives ${cn(c)} Blocker`);if(pairs(o)){c.dx=(c.dx||0)+1}b=c}}
-  if(b&&(o.W.lkA&&EVW&&!o.sim?blkLook(p,o,u,ap,b,X):(eff(b)>=ap||o.gigs<=o.W.defT||ap>=10))){b.spent=true;fight(p,o,u,b,qpBot(o,p,u,b,ap),true);return}
+  if(b&&(o.W.lkA&&EVW&&!o.sim?blkLook(p,o,u,ap,b,X):(eff(b)>=ap||o.gigs<=o.W.defT||ap>=10))){b.spent=true;gvbBlk(o,p);fight(p,o,u,b,qpBot(o,p,u,b,ap),true);return}
   ap=qpBot(o,p,u,null,ap);let ns=nsOf(p,u,ap);
   const rx=react(o,p,ns,u);if(rx<0){LG(p,`${cn(u)} attacks, but the steal is stopped`);return}ns-=rx;
   if(ns>0)stealHit(p,o,u,ap,ns,X);else if(nsOf(p,u,ap)<=0)LG(p,`${cn(u)} attacks with 0 power and steals no Gig`);else LG(p,`${cn(u)} attacks, but the steal is stopped`)}
@@ -3200,6 +3202,8 @@ function pxDefOpts(){const H=PX.H,P=PX.pend;if(!P)return {any:false};const left=
   const qp=H.hand.filter((c,i)=>isQP(c)&&(c.cost??1)<=left&&H.hand.indexOf(c)===i&&(()=>{const f=fx(c);return f.det?PX.D.field.some(x=>(x.gl||[]).some(g=>(g.pow??1)<=f.det)):f.deb?PX.D.field.length>0:f.so?!H.so:f.pumpG?H.field.some(x=>x.gear>0):H.field.length>0})());
   const rwl=H.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.fgear),rwg=rwl&&H.field.length?H.hand.filter((c,i)=>c.type==='Gear'&&(c.cost??9)<=2&&H.hand.findIndex(x=>x.k===c.k)===i):[];
   return {any:calls.length+blk.length+gvb.length+owk.length+rqa.length+qp.length+rwg.length>0||!!noc||!!qtc||!!roC,calls,blk,noc,qtc,left,gvb,roC,owk,rqa,qp,rwg}}
+// resolve your answer to the attack, then (after a block) offer Goro Takemura's discard-to-draw, then DAEMON's next attack
+function pxGoOn(dec){pxResolve(dec);const H=PX.H,go=()=>{PX.ph='ai';pxRender();setTimeout(pxBotStep,350)};if(dec&&dec.blk&&H.hand.length&&H.L.some(l=>l.up&&!l.gone&&l.f&&l.f.gvb)){PX.ph='def';pxAct(()=>gvbBlk(H,PX.D),go);return}go()}
 function pxResolve(dec){const D=PX.D,H=PX.H,P=PX.pend,X=PX.bx.X,u=P.u;PX.pend=null;u.atkd=1;if(u.rdyA)u.rdyA=2;
   pxLog(()=>{if(!D.field.includes(u))return;
     if(dec.blk){const b=dec.blk;b.spent=true;LG(H,`You block with ${cn(b)}`);if(P.ro)b.inv=1;fight(D,H,u,b,P.t==='gig'?P.ap:atkPow(D,u),true);return}
@@ -3834,14 +3838,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('#pxBox button');
     if(d.pxdp!=null){pxDefQP(+d.pxdp);return}
     if(d.pxdv!=null){pxDefRW(+d.pxdv);return}
     if(d.pxdg!=null||d.pxdr||d.pxdo||d.pxdw!=null){const H=PX.H,D=PX.D,P=PX.pend,o=pxDefOpts();
-      if(d.pxdg!=null){const x=H.field[+d.pxdg];if(x&&o.gvb.includes(x)){H.left-=2;const l=H.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.gvb);l.spent=true;pxLog(()=>{legSpent(H);LG(H,`Goro Takemura gives ${cn(x)} Blocker${pairs(H)?' and +1 power':''}`)});x.f.blk=(x.f.blk||0)+1;x.tblk=1;if(pairs(H))x.dx=(x.dx||0)+1;pxResolve({blk:x});PX.ph='ai';pxRender();setTimeout(pxBotStep,350);return}}
+      if(d.pxdg!=null){const x=H.field[+d.pxdg];if(x&&o.gvb.includes(x)){H.left-=2;const l=H.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.gvb);l.spent=true;pxLog(()=>{legSpent(H);LG(H,`Goro Takemura gives ${cn(x)} Blocker${pairs(H)?' and +1 power':''}`)});x.f.blk=(x.f.blk||0)+1;x.tblk=1;if(pairs(H))x.dx=(x.dx||0)+1;pxGoOn({blk:x});return}}
       if(d.pxdr&&o.roC){H.left-=2;H.hand.splice(H.hand.indexOf(o.roC),1);H.trash.push(o.roC);P.ro=1;PX.log.push({w:0,t:`React with ${o.roC.n}`})}
       if(d.pxdo){const [a,b]=d.pxdo.split(':').map(Number),x=H.field[a],y=D.field[b];if(x&&y&&o.owk.includes(x)&&y.spent&&owkOK(H,y)){H.left--;x.spent=true;pxLog(()=>{onSpent(H,D,x);owkDis(H,D,y);kill(D,y,H)})}}
       if(d.pxdw!=null){const x=H.field[+d.pxdw];if(x&&o.rqa.includes(x)){const n=eff(x);H.left-=2;x.spent=true;P.u.dx=(P.u.dx||0)-n;P.ap=Math.max(0,P.ap-n);pxLog(()=>{onSpent(H,D,x);LG(H,`Rogue shrinks ${cn(P.u)} by ${n}`)})}}
       if(!D.field.includes(P.u)){PX.pend=null;PX.ph='ai';pxRender();setTimeout(pxBotStep,350);return}
       if(!pxDefOpts().any){pxResolve({});PX.ph='ai';pxRender();setTimeout(pxBotStep,350);return}pxRender();return}
     const o=pxDefOpts();let dec=null;if(t.id==='pxDefNo')dec={};else if(d.pxdb!=null){const b=PX.H.field[+d.pxdb];if(b&&o.blk.includes(b))dec={blk:b}}else if(d.pxdq){const c=d.pxdq==='noc'?o.noc:o.qtc;if(c)dec={rx:c}}
-    if(dec){pxResolve(dec);PX.ph='ai';pxRender();setTimeout(pxBotStep,350)}return}
+    if(dec)pxGoOn(dec);return}
   if((PX.ph==='main'||PX.ph==='attack')&&(d.pxp!=null||d.pxl!=null||d.pxs!=null||d.pxa!=null||d.pxsell!=null||t.id==='pxToAtk'))pxSnap();
   if(!d.pxc){PX.hint='';PX.sel=null}
   if(d.pxc){const c=S.cards[d.pxc];if(c)showCard(c);return}
