@@ -103,4 +103,33 @@ module.exports = ()=>{const g=window.__T.g,S=window.__T.S,t={};
  // Kerry Eurodyne (Axe, Attitude, Audience): a min roll draws 1 even when it is then rerolled
  T('kerryMin',()=>{const a=P(),o=P();link(a,o);L(a,'Kerry Eurodyne: Axe, Attitude, Audience');a.g=[{s:12,v:1}];a.gigs=1;g('kerryRoll')(a,()=>0.5,true);return a.hand.length===1&&a.g[0].v===7});
  T('kerryD20',()=>{const a=P(),o=P();link(a,o);L(a,'Kerry Eurodyne: Axe, Attitude, Audience');a.g=[{s:20,v:20}];a.gigs=1;g('kerryRoll')(a,()=>0.5,true);return a.hand.length===3&&a.g[0].v===20});
+ // Royce (Psycho on the Edge): +2 power per Gear when attacking on your turn, not when defending
+ T('royceTurn',()=>{const a=P(),o=P();link(a,o);const l=L(a,'Royce: Psycho on the Edge');const u={c:l.c,p:l.c.pow+2,f:{...l.f},leg:1,gl:[C('Mantis Blades')],gear:1,lag:false,spent:false};a.field.push(u);return g('atkPow')(a,u)===u.p+2&&g('eff')(u)===u.p});
+ // Maelstrom Goons: stealing a Gig while equipped makes the rival discard 1
+ T('goons',()=>{const a=P(),o=P();link(a,o);const u=U(a,'Maelstrom Goons');u.gl=[C('Mantis Blades')];u.gear=1;G(o,[[6,3]]);o.hand=[C('Floor It')];g('stealHit')(a,o,u,g('eff')(u),1,{money:0});return o.hand.length===0&&a.g.length===1});
+ // Viktor Vektor (Drop Your Illusions): first CYBERWARE Gear each turn costs 3 less, min 1
+ T('vvd',()=>{const a=P(),o=P();link(a,o);U(a,'Viktor Vektor: Drop Your Illusions');const c=C('Mantis Blades');return g('pCost')(a,c,o)===Math.max(1,c.cost-3)});
+ // Viktor Vektor (You Might Feel a Little Pinch): CYBERWARE Gear cost 2 or less from the trash, on another friendly Unit
+ T('vvp',()=>{const a=P(),o=P();link(a,o);const u=U(a,'Animals Wrecker');const gr=C('Mandibular Upgrade');a.trash=[gr];DP(a,o,'Viktor Vektor: You Might Feel a Little Pinch');return u.gl.includes(gr)&&!a.trash.includes(gr)});
+ // Gilded Maton: defeat a friendly Gear to defeat a rival Unit cost 3 or less
+ T('gm',()=>{const a=P(),o=P();link(a,o);const u=U(a,'Animals Wrecker');u.gl=[C('Mandibular Upgrade')];u.gear=1;u.f={...u.f,blk:1};const v=U(o,'Swordwise Huscle');DP(a,o,'Gilded Matón');return u.gl.length===0&&!o.field.includes(v)});
+ // Adam Smasher (Metal Over Meat): defeat all other Units, friendly ones too
+ T('mom',()=>{const a=P(),o=P();link(a,o);const f1=U(a,'Swordwise Huscle');const v=U(o,'Animals Wrecker');DP(a,o,'Adam Smasher: Metal Over Meat');return !a.field.includes(f1)&&!o.field.includes(v)&&a.field.length===1});
+ // Misty: can't attack
+ T('misty',()=>{const a=P(),o=P();link(a,o);const u=U(a,'Misty Olszewski: Mender of Broken Spirits');G(o,[[6,2]]);return !g('atkList')(a,o).includes(u)});
+ // Kerry Eurodyne (The Last Rockerboy): Spend: with an 8+ Gig, draw 2
+ T('sp8',()=>{const a=P(),o=P();link(a,o);G(a,[[12,9]]);const u=U(a,'Kerry Eurodyne: The Last Rockerboy');a.ed=5;g('endPhase')(a,o,{money:0});return u.spent&&a.hand.length===2});
+ // MaxTac Heavy: -1 per rival Unit, min 1; Zetatech Berserk: -1 per friendly face-up Legend, min 1
+ T('mtHeavy',()=>{const a=P(),o=P();link(a,o);const c=C('MaxTac Heavy');U(o,'Swordwise Huscle');U(o,'Swordwise Huscle');return g('pCost')(a,c,o)===c.cost-2});
+ T('berserk',()=>{const a=P(),o=P();link(a,o);const c=C('Zetatech Berserk');L(a,'Viktor Vektor: Sit Down and Relax');return g('pCost')(a,c,o)===c.cost-1});
+ // Hacked Corpo: trash 3, take a Program
+ T('hacked',()=>{const a=P(),o=P();link(a,o);const pr=C('Floor It');a.lib=[...filler(),C('Swordwise Huscle'),pr,C('Swordwise Huscle')];DP(a,o,'Hacked Corpo');return a.hand.includes(pr)&&a.trash.length===2});
+ // Unlikely Bond: bottom-deck a ready friendly Unit, then a spent rival Unit
+ T('ubond',()=>{const a=P(),o=P();link(a,o);const f1=U(a,'Secondhand Bombus');const v=U(o,'Animals Wrecker',{spent:true});g('play')(a,o,C('Unlikely Bond'),R());return !a.field.includes(f1)&&!o.field.includes(v)});
+ T('ubondNo',()=>{const a=P(),o=P();link(a,o);const f1=U(a,'Secondhand Bombus',{spent:true});const v=U(o,'Animals Wrecker',{spent:true});g('play')(a,o,C('Unlikely Bond'),R());return a.field.includes(f1)&&o.field.includes(v)});
+ // Saburo Arasaka: friendly ARASAKA Units +1 power while attacking
+ T('saburo',()=>{const a=P(),o=P();link(a,o);const u=U(a,'Augmented Negotiators');const p0=g('atkPow')(a,u);L(a,'Saburo Arasaka: Stubborn Patriarch');return g('atkPow')(a,u)===p0+1&&g('eff')(u)===u.p});
+ // Westbrook Netrunner: rival Legends can't steal friendly Gigs with value less than their power
+ // Sasha Yakovleva: defeated -> a rival discards 1
+ T('sashaDef',()=>{const a=P(),o=P();link(a,o);const l=L(a,"Sasha Yakovleva: Won't Let You Down");const u={c:l.c,p:0,f:{...l.f},leg:1,gl:[],gear:0,lag:false,spent:false};a.field.push(u);o.hand=[C('Floor It')];g('kill')(a,u,o);return o.hand.length===0});
  return t};
