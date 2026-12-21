@@ -948,7 +948,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.21-8'; // bump on every change: date plus a number
+const APPV='2026.12.21-9'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
@@ -1211,7 +1211,10 @@ const TR_FRESH=15*60e3;
 async function trainerCheck(col){if(!col)return;clearInterval(trHB);clearInterval(trPull);TRAINER_OTHER=false;
   if(isTrainer()){const beat=()=>{const a=S.ai||{};col.doc('trainer').set({at:Date.now(),v:1,g:a.games|0,k:a.kept|0,t:a.tried|0,on:!!TR.on}).catch(()=>{});bwPublish()};beat();trHB=setInterval(beat,2*60e3);trWake();trNote();return}
   // other devices: read BLACKWALL's heartbeat now and every 5 minutes, so they can show whether it is training and how many games it has played
-  const rd=async()=>{try{const d=await col.doc('trainer').get();if(d&&d.exists){const x=d.data()||{};BW_HB={at:+x.at||0,g:+x.g||0,k:x.k==null?null:+x.k,t:+x.t||0,on:x.on!==false}}}catch(e){}BW_SEEN=!!BW_HB&&Date.now()-BW_HB.at<TR_FRESH;trNote();try{botStats();homeLive()}catch(e){}};
+  const rd=async()=>{try{const d=await col.doc('trainer').get();if(d&&d.exists){const x=d.data()||{};BW_HB={at:+x.at||0,g:+x.g||0,k:x.k==null?null:+x.k,t:+x.t||0,on:x.on!==false}}}catch(e){}BW_SEEN=!!BW_HB&&Date.now()-BW_HB.at<TR_FRESH;
+    // the BLACKWALL runner saves its progress to this account every few minutes: while this device is not training DAEMON itself, take that copy, so DAEMON's games and version here follow BLACKWALL
+    if(BW_SEEN&&!TR.on&&BW_HB.g>(S.ai?.games|0))try{const d=await col.doc('ai').get();const x=d&&d.exists?JSON.parse(d.data().json||'null'):null;if(x&&x.W&&!TR.on&&(x.kept||0)+(x.tried||0)>=(S.ai?.kept||0)+(S.ai?.tried||0)&&(x.games|0)>(S.ai?.games|0)){S.ai=x;applyAI();saveLocal();try{renderTrain()}catch(e){}}}catch(e){}
+    trNote();try{botStats();homeLive()}catch(e){}};
   await rd();trPull=setInterval(rd,5*60e3)}
 // BLACKWALL status for other devices, from its heartbeat
 function bwLive(){const h=BW_HB;if(!h||!h.at)return '';const f=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n.toLocaleString();const fresh=Date.now()-h.at<TR_FRESH;

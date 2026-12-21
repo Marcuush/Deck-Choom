@@ -24,13 +24,15 @@ node blackwall-runner.js
 ```
 The first time, it asks for the runner key: paste it and press Enter. Press Enter again at the App Check question, unless you have turned on App Check enforcement in Firebase (then paste an App Check debug token, the same kind the GitHub job uses).
 
-It prints a line every 30 seconds with BLACKWALL's version, games and speed. Press Ctrl+C to stop it; progress is saved and picked up at the next start.
+It prints a line every 30 seconds with BLACKWALL's version, games and speed. The first lines can say "warming up" with 0 games/s: right after a start it first checks itself against the built-in DAEMON, which isn't counted as games (a few minutes on a slower computer). Press Ctrl+C to stop it; progress is saved and picked up at the next start.
 
 Keep the computer from sleeping (Windows: Settings › System › Power › Sleep: Never). The screen may turn off.
 
 ## Good to know
 
 - **Files in the folder:** `blackwall-key.txt` (the key: keep it private, it acts as your account; if it leaks, cancel it in Firebase › Authentication › Users by disabling your account and enabling it again, then sign in again on your devices; signing out alone does not cancel it), `blackwall-state.json` (progress, with a `.bak` copy), `blackwall-app.html` (the app copy it runs), `blackwall-id.txt` (tells a restart apart from a second runner).
+- **Your app's DAEMON follows it:** every 5 minutes it saves BLACKWALL to your account, so DAEMON's games and version in the app on your phone and desktop keep moving (they pick it up at start and every 5 minutes while DAEMON isn't training there itself).
+- **Runner updates:** the app updates itself (below), but this script doesn't. When a thread says the runner changed, save `blackwall-runner.js` again from the link in step 2 and restart it.
 - **App updates:** it downloads the latest app from GitHub at start and checks again every 6 hours, so rules fixes reach BLACKWALL without you doing anything.
 - **Lessons from a sync file:** drop a Deck Choom sync file into the `lessons` folder. BLACKWALL tests it and adopts it only if it clearly wins, as before.
 - **Try it without the account:** `node blackwall-runner.js --offline` trains and saves on this computer only and publishes nothing.

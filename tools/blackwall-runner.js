@@ -69,9 +69,11 @@ async function hdrs(auth) { const h = { 'Content-Type': 'application/json' }; if
 const enc = v => typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : Number.isSafeInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
 const dec = x => !x ? null : 'stringValue' in x ? x.stringValue : 'integerValue' in x ? +x.integerValue : 'doubleValue' in x ? x.doubleValue : 'booleanValue' in x ? x.booleanValue : null;
 async function getDoc(p) { const r = await gfetch(docUrl(p) + '?key=' + encodeURIComponent(KEY.k), { headers: await hdrs(true) }); if (r.status === 404) return null; if (!r.ok) throw new Error(`reading ${p} failed: ${(r.j && r.j.error && r.j.error.message) || r.status}`); const o = {}; for (const [k, v] of Object.entries(r.j.fields || {})) o[k] = dec(v); return o }
-async function setDoc(p, obj) {
+// mask: write only these fields and keep the document's others (the account's 'ai' doc also holds the app's backup brain)
+async function setDoc(p, obj, mask) {
   const fields = {}; for (const [k, v] of Object.entries(obj)) fields[k] = enc(v);
-  const r = await gfetch(docUrl(p) + '?key=' + encodeURIComponent(KEY.k), { method: 'PATCH', headers: await hdrs(true), body: JSON.stringify({ fields }) });
+  const q = (mask ? Object.keys(obj).map(k => '&updateMask.fieldPaths=' + encodeURIComponent(k)).join('') : '');
+  const r = await gfetch(docUrl(p) + '?key=' + encodeURIComponent(KEY.k) + q, { method: 'PATCH', headers: await hdrs(true), body: JSON.stringify({ fields }) });
   if (!r.ok) { const m = (r.j && r.j.error && r.j.error.message) || String(r.status); throw new Error(/app ?check/i.test(m) ? 'Firebase wants an App Check token: add a debug token as the second line of blackwall-key.txt (see BLACKWALL-RUNNER.md)' : /permission/i.test(m) ? 'Firebase refused (check the BLACKWALL rules from Owner tools section 4 are published)' : m) }
 }
 
@@ -134,7 +136,16 @@ async function openPage(ai) {
   const snap = async () => { if (!page) return null; try { return await page.evaluate(() => window.dcRunner.get()) } catch (e) { return null } };
   const beat = async (on, st) => { if (OFFLINE) return; try { await setDoc(`data/users/${KEY.u}/trainer`, { at: Date.now(), v: 1, g: st ? st.games : (last.ai && last.ai.games) | 0, k: st ? st.kept : (last.ai && last.ai.kept) | 0, t: st ? st.tried : (last.ai && last.ai.tried) | 0, on, r: 1, id: RID }) } catch (e) { log('Heartbeat failed:', e.message) } };
   const save = st => { last = { v: 1, ai: st.ai, pub, at: Date.now() }; writeState(last) };
-  const quit = async () => { if (stopping) return; stopping = true; const st = await snap(); if (st && st.ai) save(st); await beat(false, st); log('Progress saved. BLACKWALL stopped.'); try { await browser.close() } catch (e) { } process.exit(0) };
+  // the account copy: the owner's phone and desktop app load DAEMON from it, so their game counter and version follow BLACKWALL
+  // (as they did when an app window was BLACKWALL). Every 5 minutes at most, and only when something changed.
+  let acctT = 0, acctSig = '', acctOk = false;
+  const saveAcct = async (st, now) => {
+    if (OFFLINE || !st || !st.ai) return; const sg = st.kept + '/' + st.tried + '/' + st.games;
+    if (sg === acctSig || (!now && Date.now() - acctT < 5 * 60e3)) return; acctT = Date.now();
+    try { await setDoc(`data/users/${KEY.u}/ai`, { json: JSON.stringify(st.ai) }, true); acctSig = sg; if (!acctOk) { acctOk = true; log('Saved BLACKWALL to your account, so the app shows its games and version.') } }
+    catch (e) { log('Saving to your account failed:', e.message) }
+  };
+  const quit = async () => { if (stopping) return; stopping = true; const st = await snap(); if (st && st.ai) save(st); const a = last.ai; if (a) await saveAcct({ ai: a, kept: a.kept | 0, tried: a.tried | 0, games: a.games | 0 }, true); await beat(false, st); log('Progress saved. BLACKWALL stopped.'); try { await browser.close() } catch (e) { } process.exit(0) };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
   for (;;) {
     await new Promise(r => setTimeout(r, 30000));
@@ -144,7 +155,9 @@ async function openPage(ai) {
     if (g0 == null || st.games < g0) { g0 = st.games; t0 = Date.now() }
     const sig = st.kept + '/' + st.tried; if (sig !== lastSig) { lastSig = sig; save(st) }
     const rate = (st.games - g0) / Math.max(1, (Date.now() - t0) / 1000);
-    log(`V${st.kept + 1} · ${fmt(st.games)} games · ${Math.round(rate)} games/s · ${st.tried} changes tested · ${st.workers} workers`);
+    const warm = st.games === g0 && st.tried === (st0.s.ai ? st0.s.ai.tried | 0 : 0) && Date.now() - tStart < 15 * 60e3;
+    log(`V${st.kept + 1} · ${fmt(st.games)} games · ${Math.round(rate)} games/s · ${st.tried} changes tested · ${st.workers} workers` + (warm ? ' · warming up (first a check against the built-in DAEMON, a few minutes on a slower computer)' : ''));
+    await saveAcct(st);
     if (!OFFLINE && st.kept > pub) {
       try { const W = await page.evaluate(() => window.dcRunner.brain()); if (!W || W.length >= 150000) { if (pubWarn !== st.kept) { pubWarn = st.kept; log(`Could not publish V${st.kept + 1}: the brain is ${W ? 'too big (' + W.length + ' characters, the limit is 150000)' : 'not valid'}.`) } } else { await setDoc('blackwall/brain', { W, kept: st.kept, games: Math.min(1e12, st.games), at: Date.now(), v: 1 }); pub = st.kept; save(st); log(`Published BLACKWALL V${st.kept + 1}.`) } }
       catch (e) { log('Publishing failed:', e.message) }
