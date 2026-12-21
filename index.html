@@ -948,7 +948,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.21-10'; // bump on every change: date plus a number
+const APPV='2026.12.21-11'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
@@ -4167,13 +4167,8 @@ function renderAll(){applyAI();stats();renderList();renderOwned();renderStarters
 // what the BLACKWALL runner can call (only when it set window.DC_RUNNER before the page loaded)
 if(RUNNER)window.dcRunner={
   start(ai){if(ai&&ai.W)S.ai=ai;applyAI();if(!TR.on)trainLoop();return true},
-  stop(){TR.on=false;LAB.on=false;GK.on=false;return true},
-  // the account's cards, collection and decks, and the CHROMESMITH and GONK to continue: the runner trains those too, as the app window did when it was BLACKWALL (called once, at start)
-  acct(x,bots){x=x||{};if(x.cards&&Object.keys(x.cards).length>=Object.keys(S.cards).length)S.cards=x.cards;if(x.ownP)S.ownP=x.ownP;if(Array.isArray(x.meta))S.meta=x.meta;if(Array.isArray(x.decks))S.decks=x.decks;if(Array.isArray(x.tdecks))S.tdecks=x.tdecks;
-    if(x.lab&&x.lab.L)S.lab=x.lab;if(x.gonk&&x.gonk.L)S.gonk=x.gonk;builtin();syncOwn();teamSync();saveLocal();
-    if(bots)setTimeout(()=>{if(!LAB.on)labLoop();setTimeout(()=>{if(!GK.on)gonkLoop()},800)},800);return true},
-  get(){const a=S.ai||{},n=x=>x?{games:x.games|0,tried:x.tried|0,kept:x.kept|0}:null;return {ai:S.ai,on:TR.on,games:a.games|0,kept:a.kept|0,tried:a.tried|0,workers:(SIMW.P||[]).filter(x=>x.ok).length,appv:APPV,
-    lab:S.lab,gonk:S.gonk,labOn:LAB.on,gkOn:GK.on,gkMsg:GK.msg||'',labN:n(S.lab),gonkN:n(S.gonk)}},
+  stop(){TR.on=false;return true},
+  get(){const a=S.ai||{};return {ai:S.ai,on:TR.on,games:a.games|0,kept:a.kept|0,tried:a.tried|0,workers:(SIMW.P||[]).filter(x=>x.ok).length,appv:APPV}},
   brain(){const W=S.ai&&poolClean(S.ai.W);return W?JSON.stringify(W):null},
   lesson(W,label){if(!S.ai||!W)return false;S.ai.lessonQ={W,label:String(label||'a sync file').slice(0,80)};return true}};
 renderAll();
