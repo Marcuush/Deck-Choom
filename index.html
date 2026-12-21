@@ -242,6 +242,11 @@ header{padding:12px max(4vw,14px) 0}
 .zfix{grid-area:fix;flex-direction:column;flex-wrap:nowrap;align-items:center}.zgig{grid-area:gig;min-height:44px}.zfld{grid-area:fld;min-height:calc(var(--cw)*1.4 + 22px)}.zdek{grid-area:dek;justify-content:center}.zleg{grid-area:leg}.zedd{grid-area:edd}.ztrs{grid-area:trs;justify-content:center}
 .zrh{padding-top:15px;min-height:0;--cw:26px;border-style:dotted}.zhand{border-color:var(--cy);background:rgba(2,234,252,.04)}.zmt{font-size:11px;color:var(--mute)}
 .pxmid{display:flex;justify-content:space-between;font:700 12px/1.2 'Chakra Petch',sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-top:1px solid var(--pk);border-bottom:1px solid var(--pk);background:rgba(250,12,60,.06)}
+.pxpeek{position:fixed;z-index:80;width:min(280px,86vw);max-height:calc(100vh - 16px);overflow:auto;background:#0b0b12;border:2px solid var(--c,#555);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.75),0 0 18px rgba(2,234,252,.18);padding:8px;pointer-events:none;color:#e8e8f0}
+.pxpeek img,.pxpeek .pkart{display:block;width:100%;aspect-ratio:733/1024;object-fit:cover;border-radius:5px;background:#111}.pxpeek .pkart svg{width:100%;height:100%}
+.pxpeek h4{margin:8px 0 2px;font:700 15px/1.2 'Chakra Petch',sans-serif}.pxpeek .pkm{font-size:12px;color:var(--mute)}.pxpeek .pkt{margin-top:6px;font-size:13px;line-height:1.4;white-space:pre-line}
+@media(max-width:600px){.pxpeek{width:min(240px,80vw)}.pxpeek img,.pxpeek .pkart{max-height:42vh;width:auto;margin:0 auto}}
+#pxBox .pc,#pxBox .pcg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .pcw{position:relative;display:inline-block;flex:0 0 auto;width:var(--cw);height:calc(var(--cw)*1.4)}.pcw.spent{width:calc(var(--cw)*1.4);height:var(--cw)}
 .pcw.hasg{margin-bottom:calc(var(--gn)*var(--gh,14px) + 2px)}.pcgl{position:absolute;left:0;right:0;top:calc(100% + 1px);display:flex;flex-direction:column;gap:0;z-index:1}
 .pcg{display:block;width:100%;height:var(--gh,14px);min-height:0;min-width:0;margin:0;padding:0 3px;border:1px solid var(--c,#555);border-left-width:4px;border-top:0;border-radius:0 0 4px 4px;background:#0f2228;color:#d8f6fa;font:600 9px/12px 'Chakra Petch',sans-serif;text-align:left;text-transform:none;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;clip-path:none;box-shadow:none}.pcg:hover{background:#221f33}.pcg i{font-style:normal;color:var(--cy);margin-right:2px}
@@ -913,7 +918,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.21-4'; // bump on every change: date plus a number
+const APPV='2026.12.21-5'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
@@ -1690,7 +1695,7 @@ function sellLook(p,o,r,sc){const lr=rng((p.ed*7919+p.hand.length*104729+(p.tn||
   let best=cand[0],bv=-1e9;for(const c of cand){let v=0;for(let m=0;m<(p.W.tsK||1);m++)v+=turnSim(p,o,lr,P=>{P.hand.splice(P.hand.findIndex(x=>x.k===c.k),1);P.ed++});if(v>bv){bv=v;best=c}}return best}
 function turn(p,o,r,firstTurn){o.rcT=0;p.opp=o;o.opp=p;
   if(p.Wb){const g=guessArch(o);if(g&&g!==p.archG&&!p.sim)LG(p,`Reads the rival as ${ARCHN[g]}, from what's on the table`);p.archG=g;p.W=g&&p.Wb.M&&p.Wb.M[g]?{...p.Wb,...p.Wb.M[g]}:p.Wb;if(p.W.rd){const md=o.gigs>=p.gigs+2||o.gigs>=5&&boardT(o)>boardT(p)?'def':p.gigs>=o.gigs+2?'race':'';if(md!==p.mode&&!p.sim&&md)LG(p,md==='def'?'Switches to defence: you are ahead on Gigs':'Switches to racing: it is ahead on Gigs');p.mode=md;if(md==='def'&&p.W.rd!==3)p.W=p.W.rd===4?{...p.W,blkHold:1}:p.W.rd===5?{...p.W,risk:Math.max(p.W.risk,2)}:{...p.W,blkHold:1,risk:Math.max(p.W.risk,4)};else if(md==='race'&&p.W.rd!==2)p.W={...p.W,risk:0,blkHold:0}}if(p.Wb.sty)p.W={...p.W,...p.Wb.sty}}
-  p.field.forEach(u=>{if(!u.frz)u.spent=false;u.frz=false;u.lag=false;u.ent=0;u.pump=0;u.won=false;u.natNow=u.nat;u.nat=false;u.gigNo=0;u.unitNo=0;u.rdyA=0;u.atkd=0;u.ritaT=0;u.stole=0;u.stT=0;u.rqT=0;if(u.tblk){u.tblk=0;u.f.blk=(u.f.blk||1)-1;if(u.f.blk<=0)delete u.f.blk}});p.pdUsed=0;p.L.forEach(l=>{l.rdyA=0});p.aerpT=0;p.callT=0;o.callT=0;p.nocS=0;p.progP=0;p.left=0;p.cfT=0;p.wbT=0;p.stT=0;p.cyb=0;p.ysdT=0;o.ysdT=0;p.ndisc=0;p.tn=(p.tn||0)+1;o.field.forEach(u=>{u.debuff=0;u.inv=0;u.dx=0;u.ritaT=0});p.field.forEach(u=>{u.inv=0;u.dx=0});p.L.forEach((l,i)=>l.spent=firstTurn&&i<2);
+  p.field.forEach(u=>{if(!u.frz)u.spent=false;u.frz=false;u.lag=false;u.ent=0;u.pump=0;u.won=false;u.natNow=u.nat;u.nat=false;u.gigNo=0;u.unitNo=0;u.rdyA=0;u.atkd=0;u.ritaT=0;u.stole=0;u.stT=0;u.rqT=0;if(u.tblk){u.tblk=0;u.f.blk=(u.f.blk||1)-1;if(u.f.blk<=0)delete u.f.blk}});p.pdUsed=0;p.pdOn=0;p.L.forEach(l=>{l.rdyA=0});p.aerpT=0;p.callT=0;o.callT=0;p.nocS=0;p.progP=0;p.left=0;p.cfT=0;p.wbT=0;p.stT=0;p.cyb=0;p.ysdT=0;o.ysdT=0;p.ndisc=0;p.tn=(p.tn||0)+1;o.field.forEach(u=>{u.debuff=0;u.inv=0;u.dx=0;u.ritaT=0});p.field.forEach(u=>{u.inv=0;u.dx=0});p.L.forEach((l,i)=>l.spent=firstTurn&&i<2);
   if(!p.lib.length){LG(p,'Has no cards left to draw');return 'lose'}draw(p,1);
   if(p.fixer.length){const opts=p.fixer.filter(x=>x!==20);const d=opts.length?(p.W.dieOrd===0?Math.min(...opts):p.W.dieOrd===1?Math.max(...opts):opts[r()*opts.length|0]):20;p.fixer.splice(p.fixer.indexOf(d),1);gainGig(p,d,r);LG(p,`Draws a card and rolls a d${d} Gig: ${p.g[p.g.length-1].v}`);kerryRoll(p,r,1)}else LG(p,'Draws a card')
   hanStart(p);
@@ -1726,7 +1731,8 @@ function pncAct(p,o,X,pick){const l=p.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.pnc
   const g=pick?pick.g:l.gl.reduce((a,b)=>(b.pow??1)>(a.pow??1)?b:a);if(!g||!l.gl.includes(g))return false;
   if(!pick&&atkPow(p,to)+Math.max(0,g.pow??1)<3)return false;
   X.money-=3;l.spent=true;legSpent(p,o);l.gl.splice(l.gl.indexOf(g),1);to.p+=Math.max(0,g.pow??1);to.gear=(to.gear||0)+1;(to.gl||(to.gl=[])).push(g);const gf=fx(g);for(const k in gf)to.f[k]=(to.f[k]||0)+gf[k];to.spent=false;LG(p,`Panam Palmer moves ${g.n} to ${cn(to)} and readies it`);return true}
-const pdA=p=>legUp(p,'pdisc')&&!p.pdUsed&&p.g.some(x=>x.v===1)&&p.L.some(l=>l.up&&!l.gone&&l.f.pdisc&&!l.spent)?1:0;
+const pdA=p=>p.human&&!p.sim?(p.pdOn&&!p.pdUsed&&p.g.some(x=>x.v===1)?1:0):legUp(p,'pdisc')&&!p.pdUsed&&p.g.some(x=>x.v===1)&&p.L.some(l=>l.up&&!l.gone&&l.f.pdisc&&!l.spent)?1:0;
+const pdS=p=>p.human&&!p.sim?0:pdA(p);
 const pCost=(p,c,o)=>{const f=fx(c);if(f.noc&&!p.fixer.length)return 1;const d=(c.type==='Program'?pdA(p)*p.g.filter(x=>x.v===1).length:0)+(f.c8?n8(p):0)+(f.cL?p.L.filter(l=>l.up&&!l.gone).length:0)+(f.cUT?p.trash.filter(x=>x.type==='Unit').length:0)+(f.cRU&&o?o.field.length:0)+(c.type==='Gear'&&!p.cyb&&p.field.some(u=>u.f.vvd)&&hasT(c,/cyberware/i)?3:0);const b=f.rev&&o&&o.gigs>=p.gigs+2?Math.min(3,c.cost??0):c.cost??0;return d?Math.max(Math.min(1,b),b-d):b};
 const soloCost=(p,o,l)=>Math.max(Math.min(1,l.c.cost),l.c.cost-(p.nocS?2:0))+(o.field.some(u=>u.f.rs)||o.L.some(l=>!l.gone&&(l.gl||[]).some(g=>fx(g).rs))?2:0);
 const boardT=p=>p.field.reduce((a,u)=>a+threat(u),0);
@@ -1742,7 +1748,7 @@ function options(p,o,X){const W=p.W,out=[];const resv=resvAmt(p,o);
   if(solo){const sv=(solo.c.pow+(solo.f.gearp||0)+(solo.gl||[]).reduce((a,g)=>a+Math.max(0,g.pow??1),0))+(solo.f.skill&&o.field.length?Math.max(...o.field.map(threat)):0);out.push({solo,s:sv*W.soloW/(solo.c.cost+1)+sv*W.soloW*W.vTempo})}
   return out.sort((a,b)=>b.s-a.s)}
 function doPlay(p,o,x,X,r){
-  if(!p.sim){if(x.solo){if(!x.solo.up||x.solo.gone)RK(p,`${x.solo.c.n} Went Solo while not face-up`);else if(soloCost(p,o,x.solo)>X.money)RK(p,`${x.solo.c.n} Went Solo without enough Eddies`)}else{const c=x.c,k=pCost(p,c,o)+(c.type==='Program'&&pdA(p)?1:0);if(k>X.money)RK(p,`${c.n} was played without enough Eddies (${k} needed, ${X.money} ready)`);if(!p.hand.includes(c))RK(p,`${c.n} was played from outside the hand`)}}
+  if(!p.sim){if(x.solo){if(!x.solo.up||x.solo.gone)RK(p,`${x.solo.c.n} Went Solo while not face-up`);else if(soloCost(p,o,x.solo)>X.money)RK(p,`${x.solo.c.n} Went Solo without enough Eddies`)}else{const c=x.c,k=pCost(p,c,o)+(c.type==='Program'&&pdS(p)?1:0);if(k>X.money)RK(p,`${c.n} was played without enough Eddies (${k} needed, ${X.money} ready)`);if(!p.hand.includes(c))RK(p,`${c.n} was played from outside the hand`)}}
   if(x.solo){const l=x.solo;X.money-=soloCost(p,o,l);l.gone=true;const u={c:l.c,p:l.c.pow,lag:false,spent:false,f:{...l.f},gear:0,gl:[],ent:1,leg:1,rdyA:l.rdyA===1?1:0};for(const g of (l.gl||[])){u.p+=Math.max(0,g.pow??1);u.gear++;u.gl.push(g);const gf=fx(g);for(const k in gf)u.f[k]=(u.f[k]||0)+gf[k]}l.gl=[];p.field.push(u);LG(p,`Goes Solo with ${l.c.n}`);if(l.f.skill&&o.field.length){const t0=o.field.reduce((a,b)=>threat(b)>threat(a)?b:a),t=PICK(p,o.field,t0,{q:'Defeat which rival Unit?',lab:LU})||t0;kill(o,t,p)}return}
   const best=x.c;X.money-=pCost(p,best,o);if(best.type==='Program')p.progP=1;if(best.type==='Program'&&pdA(p)){p.pdUsed=1;X.money-=spendLeg(p,'pdisc')}p.hand.splice(p.hand.indexOf(best),1);LG(p,`Plays ${best.n}${best.type==='Unit'?` (power ${best.pow??0})`:''}`);if(best.type==='Gear'&&hasT(best,/cyberware/i))p.cyb=1;play(p,o,best,r);
   if(best.type==='Unit'&&!p.human){const u=p.field[p.field.length-1],l=p.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.jrr);if(u&&u.lag&&l&&X.money>=jrrC(p)+1&&o.field.some(x=>x.spent&&eff(x)<atkPow(p,u)+(hasT(u.c,/rocker/i)?2:0)&&threat(x)>=3)){X.money-=jrrC(p)+1;l.spent=true;legSpent(p);jrrGo(p,u)}}
@@ -3249,7 +3255,7 @@ function pxNext(){const p=PX.cur?PX.D:PX.H,o=PX.cur?PX.H:PX.D;
   PX.log.push({hd:PX.t+1,w:PX.cur});p.T=PX.t;if(PX.t>=14)p.ot=o.ot=1;pxHistPush();if(!PX.cur&&PX.ser&&PX.ser.tm)PX.tEnd=Date.now()+PX.ser.tm*1000;else PX.tEnd=0;
   if(PX.cur){PX.ph='ai';PX.undo=[];PX.rec=[];pxRender();setTimeout(()=>{let res;pxBotRun(r=>{pxLog(()=>{res=turn(PX.D,PX.H,r,PX.t===0)})},()=>{if(res==='lose')return pxEnd(1,AIN.P+' had no cards left to draw');if(PX.H.dout)return pxEnd(0,'you had to draw from an empty deck');pxShow(()=>{if(res==='split')return pxBotAtkStart();PX.rec=null;PX.skipTurn=0;pxAfter()})})},80);return}
   const first=PX.t===0;
-  p.field.forEach(u=>{if(!u.frz)u.spent=false;u.frz=false;u.lag=false;u.ent=0;u.pump=0;u.won=false;u.natNow=u.nat;u.nat=false;u.gigNo=0;u.unitNo=0;u.rdyA=0;u.atkd=0;u.ritaT=0;u.stole=0;u.stT=0;u.rqT=0;if(u.tblk){u.tblk=0;u.f.blk=(u.f.blk||1)-1;if(u.f.blk<=0)delete u.f.blk}});p.pdUsed=0;p.L.forEach(l=>{l.rdyA=0});p.aerpT=0;p.callT=0;o.callT=0;p.nocS=0;p.progP=0;p.left=0;p.cfT=0;p.wbT=0;p.stT=0;p.cyb=0;p.ysdT=0;o.ysdT=0;p.ndisc=0;p.tn=(p.tn||0)+1;o.field.forEach(u=>{u.debuff=0;u.inv=0;u.dx=0;u.fpw=0});p.field.forEach(u=>{u.inv=0;u.dx=0;u.fpw=0});p.so=0;p.afd=0;o.so=0;o.afd=0;p.L.forEach((l,i)=>l.spent=first&&i<2);
+  p.field.forEach(u=>{if(!u.frz)u.spent=false;u.frz=false;u.lag=false;u.ent=0;u.pump=0;u.won=false;u.natNow=u.nat;u.nat=false;u.gigNo=0;u.unitNo=0;u.rdyA=0;u.atkd=0;u.ritaT=0;u.stole=0;u.stT=0;u.rqT=0;if(u.tblk){u.tblk=0;u.f.blk=(u.f.blk||1)-1;if(u.f.blk<=0)delete u.f.blk}});p.pdUsed=0;p.pdOn=0;p.L.forEach(l=>{l.rdyA=0});p.aerpT=0;p.callT=0;o.callT=0;p.nocS=0;p.progP=0;p.left=0;p.cfT=0;p.wbT=0;p.stT=0;p.cyb=0;p.ysdT=0;o.ysdT=0;p.ndisc=0;p.tn=(p.tn||0)+1;o.field.forEach(u=>{u.debuff=0;u.inv=0;u.dx=0;u.fpw=0});p.field.forEach(u=>{u.inv=0;u.dx=0;u.fpw=0});p.so=0;p.afd=0;o.so=0;o.afd=0;p.L.forEach((l,i)=>l.spent=first&&i<2);
   (p.edc||[]).forEach(e=>e.sp=0);if(!p.lib.length)return pxEnd(0,'you had no cards left to draw');
   draw(p,1);const dc=p.hand[p.hand.length-1];PX.log.push({w:0,t:'Draw '+dc.n});PX.sold=0;
   if(p.fixer.length){const opts=[...new Set(p.fixer.filter(x=>x!==20))];if(opts.length>1){PX.ph='die';pxRender();return}pxRoll(opts.length?opts[0]:20);return}
@@ -3320,7 +3326,7 @@ function pxAfterDie(){const p=PX.H,o=PX.D;pxLog(()=>hanStart(p));
   p.jpo=0;PX.ph='main';pxMoney();pxRender()}
 function pxMoney(){const p=PX.H,o=PX.D;PX.X={money:p.ed+p.L.filter(l=>!l.spent&&!l.gone&&(!l.up||l.c.sell!==false)).length,paidCalls:0};
   p.X=PX.X}
-function pxCanPlay(c){const p=PX.H;if(c.type==='Gear'&&!p.field.length&&!eqLegs(p).length)return false;return pCost(p,c,PX.D)+(c.type==='Program'&&pdA(p)?1:0)<=PX.X.money}
+function pxCanPlay(c){const p=PX.H;if(c.type==='Gear'&&!p.field.length&&!eqLegs(p).length)return false;return pCost(p,c,PX.D)+(c.type==='Program'&&pdS(p)?1:0)<=PX.X.money}
 function pxSoloOK(l){const p=PX.H;return l.up&&!l.gone&&l.f.solo&&l.c.cost!=null&&soloCost(p,PX.D,l)<=PX.X.money}
 function pxCall(i){const p=PX.H,o=PX.D,l=p.L[i],X=PX.X,fr=p.field.some(u=>u.f.pfc);if(!l||l.up||l.gone||X.paidCalls||p.callT||X.money<(fr?0:1))return;if(!fr){X.money--;PX.prePay=1}else LG(p,'Panam Palmer: the Call is free');X.paidCalls++;pxCallGo(i,0,'main')}
 // flip the Legend; if its Call effect gives a choice, you pick it before it resolves
@@ -3329,12 +3335,14 @@ function pxCall(i){const p=PX.H,o=PX.D,l=p.L[i],X=PX.X,fr=p.field.some(u=>u.f.pf
 function txSave(){const objs=new Set([PX.H,PX.D]);if(PX.X)objs.add(PX.X);if(PX.bx&&PX.bx.X)objs.add(PX.bx.X);if(PX.pend)objs.add(PX.pend);for(const q of [PX.H,PX.D]){q.field.forEach(u=>objs.add(u));q.L.forEach(l=>objs.add(l));q.g.forEach(x=>objs.add(x))}(PX.H.edc||[]).forEach(e=>objs.add(e));
   const m=new Map();for(const o of objs){const c={};for(const k in o){const v=o[k];c[k]=Array.isArray(v)?v.slice():(k==='f'&&v)?{...v}:v}m.set(o,c)}return m}
 function txLoad(m){for(const [o,c] of m){for(const k in o)if(!(k in c))delete o[k];for(const k in c){const v=c[k];o[k]=Array.isArray(v)?v.slice():(k==='f'&&v)?{...v}:v}}}
-function pxAct(fn,after){const pre=PX.prePay||0;PX.prePay=0;const own=PX.ph==='main'||PX.ph==='attack'||PX.ph==='callfx';
-  const run=()=>{const X=PX.X,H=PX.H,m0=X?X.money:0,ls=()=>H.L.filter(l=>l.spent||l.gone).length,l0=ls();fn();if(own&&X)pxPay(pre+(m0-X.money)-(ls()-l0))};
+// you pay first (tap Eddies or Legends), then the card or ability resolves; cost is what you pay on top of anything already paid (pre).
+// Anything the effect itself charges that wasn't known up front is asked for afterwards.
+function pxAct(fn,after,cost,no){const pre=PX.prePay||0;PX.prePay=0;const own=PX.ph==='main'||PX.ph==='attack'||PX.ph==='callfx';
+  const run=()=>{const X=PX.X,H=PX.H,m0=X?X.money:0,ls=()=>H.L.filter(l=>l.spent||l.gone).length;const up=own&&X?pre+Math.max(0,cost||0):0;if(up)pxPay(up,no);const l1=ls();fn();if(own&&X){const rest=pre+(m0-X.money)-(ls()-l1)-up;if(rest>0)pxPay(rest,no)}};
   PX.pq={fn:run,after,ans:[],back:PX.ph,undoN:(PX.undo||[]).length};pxPQ()}
 // the ready things you can pay with: each Eddie card, and each Legend that can be spent for money (face down, or face up with a Sell tag)
-function pxSrc(){const H=PX.H;pxEdSync();const out=[];(H.edc||[]).forEach((e,i)=>{if(!e.sp)out.push({k:'e:'+i,e})});H.L.forEach((l,i)=>{if(!l.spent&&!l.gone&&(!l.up||l.c.sell!==false))out.push({k:'l:'+i,l})});return out}
-function pxPay(n){const H=PX.H;for(let k=1;k<=n;k++){const src=pxSrc();if(!src.length)return;const d=src[0];
+function pxSrc(no){const H=PX.H;pxEdSync();const out=[];(H.edc||[]).forEach((e,i)=>{if(!e.sp)out.push({k:'e:'+i,e})});H.L.forEach((l,i)=>{if(l!==no&&!l.spent&&!l.gone&&(!l.up||l.c.sell!==false))out.push({k:'l:'+i,l})});return out}
+function pxPay(n,no){const H=PX.H;for(let k=1;k<=n;k++){const src=pxSrc(no);if(!src.length)return;const d=src[0];
     const x=PICK(H,src,d,{q:`Pay ${n}: tap ${n>1?`one (${k} of ${n})`:'one'} of your Eddies or Legends (or tap it on the board)`,lab:x=>x.e?`Eddie${x.e.c?' ('+x.e.c.n+')':''}`:(x.l.up?x.l.c.n:`Face-down Legend ${H.L.indexOf(x.l)+1}`),key:x=>x.k,none:'Pay the rest automatically'});
     if(!x)return;if(x.e)x.e.sp=1;else{x.l.spent=true;legSpent(H)}}}
 function pxEdSync(){const H=PX.H;const e=H.edc||(H.edc=[]);while(e.length<H.ed)e.push({c:null,sp:0});while(e.length>H.ed){const i=e.findIndex(x=>x.sp);e.splice(i>=0?i:e.length-1,1)}}
@@ -3352,7 +3360,7 @@ function pxPQ(){const q=PX.pq;if(!q)return;PX.ph=q.back;const m=txSave(),n0=PX.l
 function pxBotRun(fn,after){const R=()=>PX.r()*4294967296|0,sd=R(),sm=R(),r0=(PX.rec||[]).length,k0=RKLOG.length;
   PX.pq={bot:1,fn:()=>{if(PX.rec)PX.rec.length=r0;RKLOG.length=k0;const mr=Math.random;Math.random=rng(sm);try{fn(rng(sd))}finally{Math.random=mr}},after,ans:[],back:'ai',undoN:(PX.undo||[]).length};pxPQ()}
 function pxPickCancel(){const q=PX.pq;if(!q)return;PX.pq=null;PX.ph=q.back;if((q.back==='main'||q.back==='attack')&&(PX.undo||[]).length===q.undoN&&q.undoN>0)pxUndo();else pxRender()}
-function pxCallGo(i,rx,back,after){const l=PX.H.L[i];l.up=true;if(pxCfxOpts(l).length>1){PX.cfx={i,rx,back};PX.ph='callfx';return}pxAct(()=>doCall(PX.H,PX.D,l,rx),after)}
+function pxCallGo(i,rx,back,after){const l=PX.H.L[i];l.up=true;if(pxCfxOpts(l).length>1){PX.cfx={i,rx,back};PX.ph='callfx';return}pxAct(()=>{l.up=false;doCall(PX.H,PX.D,l,rx)},after)}
 
 /* your Spend and Quick abilities on your own turn: each entry is shown on the card it belongs to (key), with its cost */
 function pxAbils(){const H=PX.H,D=PX.D,X=PX.X,out=[];if(!X||!(PX.ph==='main'||PX.ph==='attack'))return out;const m=X.money;
@@ -3365,6 +3373,7 @@ function pxAbils(){const H=PX.H,D=PX.D,X=PX.X,out=[];if(!X||!(PX.ph==='main'||PX
     if(f.gvb)H.field.filter(u=>!u.f.blk&&(u.c?.cost??9)<=4).forEach(u=>add(k,`1, Spend: ${cn(u)} gets Blocker`,2,()=>{sp();X.money--;u.f.blk=(u.f.blk||0)+1;u.tblk=1;if(pairs(H))u.dx=(u.dx||0)+1;LG(H,`Goro Takemura gives ${cn(u)} Blocker${pairs(H)?' and +1 power':''}`)}));
     if(f.hswap&&H.g.length&&D.g.length){add(k,'Spend: swap one of your Gigs with a rival Gig',1,()=>{sp();const lo=PICK(H,H.g.slice(),H.g[0],{q:'Swap which of your Gigs?',lab:LGg}),hi=PICK(H,D.g.slice(),D.g[0],{q:'For which rival Gig?',lab:LGg});H.g[H.g.indexOf(lo)]=hi;D.g[D.g.indexOf(hi)]=lo;LG(H,`Hanako swaps your ${lo.v} Gig for the rival's ${hi.v}`);mrec(D)})}
     if(f.fgear&&H.field.length)H.hand.filter(c=>c.type==='Gear'&&(c.cost??9)<=2).forEach(c=>add(k,`Spend: play ${c.n} for free`,1,()=>{sp();H.hand.splice(H.hand.indexOf(c),1);equip(H,c,D);LG(H,`Equips ${c.n} for free`)}));
+    if(f.pdisc&&!H.pdOn&&!H.pdUsed){const n=H.g.filter(x=>x.v===1).length;if(n)add(k,`Spend: your next Program this turn costs ${n} less (1 per min Gig, at least 1)`,1,()=>{sp();H.pdOn=1;LG(H,`${l.c.n}: your next Program this turn costs ${n} less`)})}
     if(f.pdisc)H.trash.filter(c=>c.type==='Program').filter((c,j,a)=>a.findIndex(x=>x.k===c.k)===j).forEach(c=>{const pc=pCost(H,c,D);add(k,`1, Spend: play ${c.n} from the trash (pay its ${pc}), then bottom-deck it`,2+pc,()=>{sp();X.money-=1+pc;H.trash.splice(H.trash.lastIndexOf(c),1);H.progP=1;LG(H,`Plays ${c.n} from the trash`);play(H,D,c,PX.r);const j=H.trash.lastIndexOf(c);if(j>=0){H.trash.splice(j,1);H.lib.unshift(c)}})});
     if(f.evb)D.field.filter(x=>!x.f.noatk).forEach(t=>add(k,`1, Spend: ${cn(t)} must attack next turn`,2,()=>{sp();X.money--;t.mustT=(D.tn||0)+1;LG(H,`${cn(t)} must attack next turn`)}));
     if(f.pdr&&H.g.length&&D.g.length)add(k,"Spend: set a player's Gig to the value of another player's Gig",1,()=>{sp();const all=[...H.g.map(x=>({x,q:H})),...D.g.map(x=>({x,q:D}))],t=PICK(H,all,all[0],{q:'Set which Gig?',lab:a=>(a.q===H?'Your ':'Rival ')+LGg(a.x)}),src=(t.q===H?D:H).g,y=PICK(H,src,src[0],{q:'To the value of which Gig?',lab:a=>(t.q===H?'Rival ':'Your ')+LGg(a)});t.x.v=Math.min(t.x.s,y.v);if(t.q===D)mrec(D);LG(H,`Padre sets ${t.q===H?'your':'a rival'} Gig to ${t.x.v}`)});
@@ -3380,7 +3389,7 @@ function pxAbils(){const H=PX.H,D=PX.D,X=PX.X,out=[];if(!X||!(PX.ph==='main'||PX
     if(u.f.rqa)D.field.forEach(t=>add(k,`Quick 2, Spend: ${cn(t)} gets -${eff(u)} power`,2,()=>{const n=eff(u);X.money-=2;sp();t.dx=(t.dx||0)-n;LG(H,`Rogue shrinks ${cn(t)} by ${n}`)}));
   });
   return out}
-function pxAbRun(i){const a=(PX.abl||[])[i];if(!a)return;pxSnap();PX.sel=null;pxAct(()=>a.run())}
+function pxAbRun(i){const a=(PX.abl||[])[i];if(!a)return;pxSnap();PX.sel=null;pxAct(()=>a.run(),null,a.key[0]==='l'?a.cost-1:a.cost,a.key[0]==='l'?PX.H.L[+a.key.slice(2)]:null)}
 function pxReveal(play){const H=PX.H,D=PX.D,r=PX.rev;if(!r)return;PX.rev=null;PX.ph=r.back;const c=r.c;
   pxAct(()=>{if(play&&(c.type!=='Gear'||H.field.length)&&c.type!=='Legend'){LG(H,`Plays ${c.n} for free`);if(c.type==='Program')H.progP=1;play2(H,D,c)}else{H.hand.push(c);LG(H,`Takes ${c.n}`)}})}
 function play2(H,D,c){play(H,D,c,PX.r)}
@@ -3391,7 +3400,7 @@ function pxCfxOpts(l){const H=PX.H,D=PX.D,f=l.f,o=[];
   if(f.cdd)H.field.forEach(u=>(u.gl||[]).forEach(g=>o.push({opt:'gear',u,g,txt:`Defeat ${g.n} (on ${cn(u)}) and draw 2`})));
   if(f.csp)D.field.filter(u=>!u.spent).forEach(u=>o.push({opt:'spr',t:u,txt:`Spend ${cn(u)}`}));
   if(o.length&&(CHO(f)||f.csp))o.push({opt:'draw',txt:'Draw 1'});return o}
-function pxCfxPick(k){const c=PX.cfx;if(!c)return;const l=PX.H.L[c.i],o=pxCfxOpts(l)[k];if(!o)return;PX.cfx=null;PX.ph=c.back;pxAct(()=>doCall(PX.H,PX.D,l,c.rx,o),()=>{if(c.back==='def'&&!pxDefOpts().any){pxResolve({});PX.ph='ai';setTimeout(pxBotStep,350)}})}
+function pxCfxPick(k){const c=PX.cfx;if(!c)return;const l=PX.H.L[c.i],o=pxCfxOpts(l)[k];if(!o)return;PX.cfx=null;PX.ph=c.back;pxAct(()=>{l.up=false;doCall(PX.H,PX.D,l,c.rx,o)},()=>{if(c.back==='def'&&!pxDefOpts().any){pxResolve({});PX.ph='ai';setTimeout(pxBotStep,350)}})}
 const pxCanAtk=u=>{const p=PX.H,o=PX.D;return !u.lag&&!u.spent&&!u.f.noatk&&!u.frz&&!u.natNow&&!(u.f.vb&&!p.progP)&&!(o.field.some(x=>x.f.mst)&&u.ent)};
 const pxGigOK=u=>PX.D.gigs&&!u.f.onlyU&&!u.gigNo;
 const pxTargets=u=>u.unitNo&&u.ent?[]:PX.D.field.filter(x=>canHit(PX.H,PX.D,u,x));
@@ -3415,9 +3424,9 @@ function pxEnd(v,why){if(RKLOG.length){try{localStorage.setItem('dcRkPlay',Strin
 function pxCard(c,o){o=o||{};const ph=c&&!o.back?shownArt(c):'';const cls=['pc',o.back?'back':'',o.leg?'leg':'',o.can?'can':'',o.sel?'sel':'',o.dim?'dim':''].filter(Boolean).join(' ');
   const st=c&&!o.back?` style="--c:${COL[c.col[0]]||'#77778a'}"`:'';const lab=o.back?(o.lab||'Face-down card'):esc(c.n);
   const inner=o.back?`<span class="pcbk">${o.txt||''}</span>`:`${ph?`<img src="${esc(ph)}" alt="" loading="lazy" draggable="false">`:genArt(c)}${c.cost!=null&&!o.noCost?`<span class="pcc">${c.cost}</span>`:''}${o.pow!=null?`<span class="pcp">${o.pow}</span>`:''}${o.tag?`<span class="pct">${o.tag}</span>`:''}<span class="pcn">${esc(c.n)}</span>`;
-  const btn=`<button class="${cls}"${st}${o.k!=null?` data-pxsel="${o.k}"`:''} aria-label="${lab}" title="${lab}">${inner}${o.n!=null?`<span class="pcx">${o.n}</span>`:''}</button>`;
+  const btn=`<button class="${cls}"${st}${o.k!=null?` data-pxsel="${o.k}"`:''}${c&&!o.back?` data-pk="${esc(c.k)}"`:''} aria-label="${lab}"${c&&!o.back?'':` title="${lab}"`}>${inner}${o.n!=null?`<span class="pcx">${o.n}</span>`:''}</button>`;
   const gl=c&&!o.back&&o.gear&&o.gear.length?o.gear:null;
-  const gh=gl?`<span class="pcgl">${gl.map(g=>`<button class="pcg" style="--c:${COL[(g.col||[])[0]]||'#77778a'}" data-pxc="${esc(g.k)}" title="Gear: ${esc(g.n)}" aria-label="Gear: ${esc(g.n)}"><i>${ico('gear')}</i>${esc(g.n)}</button>`).join('')}</span>`:'';
+  const gh=gl?`<span class="pcgl">${gl.map(g=>`<button class="pcg" style="--c:${COL[(g.col||[])[0]]||'#77778a'}" data-pxc="${esc(g.k)}" data-pk="${esc(g.k)}" aria-label="Gear: ${esc(g.n)}"><i>${ico('gear')}</i>${esc(g.n)}</button>`).join('')}</span>`:'';
   return `<span class="pcw${o.spent?' spent':''}${gl?' hasg':''}"${gl?` style="--gn:${gl.length}"`:''}${o.fk?` data-fk="${esc(o.fk)}"`:''}>${btn}${gh}</span>`}
 function pxDie(x,fix){return `<span class="pxdie${fix?' fix':''} d${x.s||x}"${!fix&&x.id?` data-fk="g:${x.id}" data-v="${x.v}" data-s="${x.s}"`:''} title="${fix?'Fixer die d'+x:'Gig: '+x.v+' on a d'+x.s}">${fix?'d'+x:x.v}<i>${fix?'':'d'+x.s}</i></span>`}
 const pxPayKey=k=>PX&&PX.ph==='pick'&&PX.pq&&PX.pq.need&&PX.pq.need.keys&&PX.pq.need.keys.includes(k);
@@ -3472,7 +3481,7 @@ function pxVsShow(){const e=$('#pxVsRec');if(!e)return;const bt=pxBotVal(),df=($
   for(const g of ((S.practice&&S.practice.hist)||[]))if((g.bot||'daemon')===bt&&(g.diff||'normal')===df){if(g.r===1)w++;else if(g.r===0)l++;else d++}
   const nm=esc(botName(bt))+' on '+esc(DIFFN[df]||df);e.innerHTML=w+l+d?`You vs ${nm}: <b>${w}-${l}${d?'-'+d:''}</b>. <a href="#aitrain">All your records</a>`:`No games yet vs ${nm}.`}
 document.addEventListener('change',e=>{if(e.target&&['pxOpp','pxSty','pxDiff'].includes(e.target.id))try{pxVsShow()}catch(_){}});
-function pxRender(){try{applyBack()}catch(e){}try{document.body.classList.toggle('px-live',!!(PX&&PX.H&&!PX.puz&&PX.ph!=='over'&&PX.ph!=='review'))}catch(e){}try{document.body.classList.toggle('is-mull',!!(PX&&PX.ph==='mull'));}catch(e){}if(PX&&PX.H)try{pxHistHint()}catch(e){}const B=PX&&PX.H&&!PX.nofl&&PX.ph!=='review'&&document.querySelector('#practice.on')?pxFlSnap():null;FKC={};pxRender0();try{pxVsShow()}catch(e){}try{pxSndLog()}catch(e){}if(B)try{pxFlPlay(B)}catch(e){}if(PX&&PX.ph==='roll'&&PX.rollAnim!==PX.roll){PX.rollAnim=PX.roll;pxRollAnim()}}
+function pxRender(){try{applyBack()}catch(e){}try{if(!PKS){PKH=null;pxPeekHide()}}catch(e){}try{document.body.classList.toggle('px-live',!!(PX&&PX.H&&!PX.puz&&PX.ph!=='over'&&PX.ph!=='review'))}catch(e){}try{document.body.classList.toggle('is-mull',!!(PX&&PX.ph==='mull'));}catch(e){}if(PX&&PX.H)try{pxHistHint()}catch(e){}const B=PX&&PX.H&&!PX.nofl&&PX.ph!=='review'&&document.querySelector('#practice.on')?pxFlSnap():null;FKC={};pxRender0();try{pxVsShow()}catch(e){}try{pxSndLog()}catch(e){}if(B)try{pxFlPlay(B)}catch(e){}if(PX&&PX.ph==='roll'&&PX.rollAnim!==PX.roll){PX.rollAnim=PX.roll;pxRollAnim()}}
 function pxRender0(){const b=$('#pxBox');if(!b)return;const q=S.practice;if(PX&&PX.H&&PX.ph!=='over'&&PX.ph!=='review'&&PX.ph!=='side'&&!PX.banner)pxTapSync();
   if(PX&&PX.ph==='side')return pxSideRender(b);
   if(PX&&PX.ph==='review'){const h=PX.hist[PX.rv],sv=[PX.H,PX.D,PX.t,PX.cur];PX.H=h.H;PX.D=h.D;PX.t=h.t;PX.cur=h.w<0?sv[3]:h.w;try{pxRender1(b,q)}finally{[PX.H,PX.D,PX.t,PX.cur]=sv}return}
@@ -3882,7 +3891,26 @@ function pxDragEnd(e,cancel){if(!PXD||e.pointerId!==PXD.id)return;const d=PXD;PX
   const h=cancel?null:d.hit;if(!h||PX.H.hand[d.i]!==d.c){if(!cancel){PX.dmsg=d.why||(d.T.length?`Drop ${d.c.n} on a glowing spot: ${d.T.some(t=>t.act==='play')?'your field'+(d.c.type==='Gear'?' Unit or Legend':''):''}${d.T.some(t=>t.act==='play')&&d.T.some(t=>t.act==='sell')?' or ':''}${d.T.some(t=>t.act==='sell')?'your Eddies to sell it':''}.`:'');PX.nofl=1;pxRender();PX.nofl=0}return}const p=PX.H,c=d.c;PX.dropR=gr;
   if(h.act==='sell'){if(PX.ph==='sell'){p.hand.splice(d.i,1);p.ed++;(p.edc=p.edc||[]).push({c,sp:0});PX.log.push({w:0,t:`Sell ${c.n} for an Eddie (${p.ed} Eddies)`});PX.ph='main';pxMoney();pxRender();return}
     pxSnap();p.hand.splice(d.i,1);p.ed++;(p.edc=p.edc||[]).push({c,sp:0});PX.X.money++;PX.sold=1;PX.log.push({w:0,t:`Sell ${c.n} for an Eddie (${p.ed} Eddies)`});pxRender();return}
-  if(h.act==='play'&&PX.ph==='main'&&pxCanPlay(c)){pxSnap();PX.sel=null;PX.dropK=h.k||null;pxRec({c});pxAct(()=>doPlay(p,PX.D,{c},PX.X,PX.r),()=>{PX.dropK=null})}}
+  if(h.act==='play'&&PX.ph==='main'&&pxCanPlay(c)){pxSnap();PX.sel=null;PX.dropK=h.k||null;pxRec({c});pxAct(()=>doPlay(p,PX.D,{c},PX.X,PX.r),()=>{PX.dropK=null},pCost(p,c,PX.D))}}
+// read a card in play: hover it with a mouse, or press and hold it on a touch screen
+let PKT=null,PKH=null,PKS=null;
+function pxPeekHide(){clearTimeout(PKT);PKT=null;const e=document.getElementById('pxPeek');if(e)e.remove()}
+function pxPeekShow(el,x,y,touch){const c=S.cards[el.dataset.pk];if(!c)return;pxPeekHide();const art=shownArt(c);const d=document.createElement('div');d.id='pxPeek';d.className='pxpeek';d.setAttribute('role','tooltip');d.style.setProperty('--c',COL[(c.col||[])[0]]||'#77778a');
+  d.innerHTML=`${art?`<img src="${esc(art)}" alt="">`:`<div class="pkart">${genArt(c)}</div>`}<h4>${esc(c.n)}</h4><div class="pkm">${esc([c.col&&c.col.join(' / ')||'',c.type,c.cost!=null?'cost '+c.cost:'',c.pow!=null?'power '+c.pow:'',c.ram?'RAM '+c.ram:''].filter(Boolean).join(' · '))}</div><div class="pkt">${c.t?esc(c.t):'<span class="muted">No ability text.</span>'}</div>`;
+  document.body.appendChild(d);const r=el.getBoundingClientRect(),W=innerWidth,H=innerHeight,w=d.offsetWidth,h=d.offsetHeight;let L,T;
+  if(touch){L=(W-w)/2;T=r.top>H/2?Math.max(8,r.top-h-12):Math.min(H-h-8,r.bottom+12)}
+  else{L=r.right+12+w<=W?r.right+12:r.left-12-w;if(L<8)L=Math.min(W-w-8,Math.max(8,r.left));T=Math.min(H-h-8,Math.max(8,r.top+r.height/2-h/2))}
+  d.style.left=Math.max(8,L)+'px';d.style.top=Math.max(8,T)+'px'}
+const pkFine=()=>matchMedia('(hover:hover) and (pointer:fine)').matches;
+document.addEventListener('mouseover',e=>{if(!pkFine())return;const el=e.target.closest&&e.target.closest('#pxBox [data-pk]');if(el===PKH)return;PKH=el;pxPeekHide();if(!el||PXD&&PXD.on)return;PKT=setTimeout(()=>{if(PKH===el&&el.isConnected&&!(PXD&&PXD.on))pxPeekShow(el)},250)});
+document.addEventListener('mouseout',e=>{if(!PKH)return;const to=e.relatedTarget;if(to&&PKH.contains(to))return;PKH=null;pxPeekHide()});
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;const el=e.target.closest&&e.target.closest('#pxBox [data-pk]');if(!el)return;PKS={el,x:e.clientX,y:e.clientY,id:e.pointerId,on:false};clearTimeout(PKT);
+  PKT=setTimeout(()=>{if(!PKS||!el.isConnected||PXD&&PXD.on)return;PKS.on=true;if(PXD&&PXD.id===PKS.id){try{PXD.b.releasePointerCapture(PXD.id)}catch(_){}PXD=null}pxPeekShow(el,PKS.x,PKS.y,true);try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}},450)},true);
+document.addEventListener('pointermove',e=>{if(!PKS||e.pointerId!==PKS.id||PKS.on)return;if(Math.hypot(e.clientX-PKS.x,e.clientY-PKS.y)>10){clearTimeout(PKT);PKS=null}},true);
+function pkEnd(e){if(!PKS||e.pointerId!==PKS.id)return;const on=PKS.on;PKS=null;clearTimeout(PKT);if(on){pxPeekHide();if(PX)PX.noClick=Date.now()}}
+document.addEventListener('pointerup',pkEnd,true);document.addEventListener('pointercancel',pkEnd,true);
+document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#pxBox [data-pk]')&&(PKS||!pkFine()))e.preventDefault()});
+addEventListener('scroll',()=>{if(!PKS&&document.getElementById('pxPeek')){PKH=null;pxPeekHide()}},{passive:true});
 document.addEventListener('pointerup',e=>pxDragEnd(e,false));document.addEventListener('pointercancel',e=>pxDragEnd(e,true));
 document.addEventListener('click',e=>{if(PX&&PX.noClick&&Date.now()-PX.noClick<400&&e.target.closest&&e.target.closest('#pxBox')){e.stopPropagation();e.preventDefault();PX.noClick=0}},true);
 document.addEventListener('change',e=>{if(e.target.id==='pxShowOff'){localStorage.setItem('dcShowOff',e.target.checked?'1':'0');if(e.target.checked&&PX&&PX.showSkip){PX.skipTurn=1;PX.showSkip()}}});
@@ -3934,9 +3962,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('#pxBox button');
   if(d.pxd&&PX.ph==='die'){pxRoll(+d.pxd);return}
   if(PX.ph==='sell'){if(t.id==='pxNoSell'||d.pxsell!=null){if(d.pxsell!=null){const p=PX.H,c=p.hand[+d.pxsell];if(c&&sellable(c)){p.hand.splice(+d.pxsell,1);p.ed++;(p.edc=p.edc||[]).push({c,sp:0});PX.log.push({w:0,t:`Sell ${c.n} for an Eddie (${p.ed} Eddies)`})}}PX.ph='main';pxMoney();pxRender()}return}
   if(PX.ph==='main'){if(d.pxsell!=null){const p=PX.H,c=p.hand[+d.pxsell];if(c&&sellable(c)&&!PX.sold){p.hand.splice(+d.pxsell,1);p.ed++;(p.edc=p.edc||[]).push({c,sp:0});PX.X.money++;PX.sold=1;PX.log.push({w:0,t:`Sell ${c.n} for an Eddie (${p.ed} Eddies)`})}pxRender();return}
-    if(d.pxp!=null){const p=PX.H,c=p.hand[+d.pxp];PX.dropK=null;if(c&&pxCanPlay(c)){pxRec({c});pxAct(()=>doPlay(p,PX.D,{c},PX.X,PX.r));return}pxRender();return}
+    if(d.pxp!=null){const p=PX.H,c=p.hand[+d.pxp];PX.dropK=null;if(c&&pxCanPlay(c)){pxRec({c});pxAct(()=>doPlay(p,PX.D,{c},PX.X,PX.r),null,pCost(p,c,PX.D));return}pxRender();return}
     if(d.pxl!=null){pxCall(+d.pxl);pxRender();return}
-    if(d.pxs!=null){const l=PX.H.L[+d.pxs];if(l&&pxSoloOK(l)){pxRec({solo:l});pxAct(()=>doPlay(PX.H,PX.D,{solo:l},PX.X,PX.r));return}pxRender();return}
+    if(d.pxs!=null){const l=PX.H.L[+d.pxs];if(l&&pxSoloOK(l)){pxRec({solo:l});pxAct(()=>doPlay(PX.H,PX.D,{solo:l},PX.X,PX.r),null,soloCost(PX.H,PX.D,l)-(l.spent?0:1),l);return}pxRender();return}
     if(t.id==='pxToAtk'){PX.ph='attack';pxRender();return}
     if(d.pxa!=null){pxAttack(+d.pxa,+d.pxt);return}if(t.id==='pxEnd'){pxEndTurn();return}}
   if(PX.ph==='attack'){if(d.pxa!=null){pxAttack(+d.pxa,+d.pxt);return}if(t.id==='pxEnd'){pxEndTurn();return}}});
