@@ -11,7 +11,8 @@
    node blackwall-runner.js --offline    train and save here only, no account and no publishing
    Other options: --page <file>  use this copy of the app instead of the latest one from GitHub
                   --minutes <n>  stop after n minutes        --force  start even if another BLACKWALL seems to be running
-                  --dir <folder> where to keep the key, progress and lessons (default: the folder you run it from) */
+                  --dir <folder> where to keep the key, progress and lessons (default: the folder you run it from)
+                  --blackwall-only  train only BLACKWALL, not CHROMESMITH and GONK */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), readline = require('readline');
 
@@ -23,7 +24,7 @@ const APP_URL = 'https://raw.githubusercontent.com/marcuush/deck-choom/main/src/
 const REFERER = 'https://marcuush.github.io/';
 // this runner's id, kept in its folder, so a restart here is not mistaken for a second BLACKWALL
 const RID = (() => { const f = path.join(DIR, 'blackwall-id.txt'); try { const t = fs.readFileSync(f, 'utf8').trim(); if (t) return t } catch (e) { } const t = require('crypto').randomBytes(8).toString('hex'); try { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(f, t) } catch (e) { } return t })();
-const OFFLINE = flag('offline'), MINUTES = +opt('minutes') || 0;
+const OFFLINE = flag('offline'), MINUTES = +opt('minutes') || 0, BOTS = !flag('blackwall-only');
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n));
 
@@ -67,7 +68,8 @@ async function appCheck() {
 const docUrl = p => `https://firestore.googleapis.com/v1/projects/${KEY.p}/databases/(default)/documents/${p}`;
 async function hdrs(auth) { const h = { 'Content-Type': 'application/json' }; if (auth) h.Authorization = 'Bearer ' + await idToken(); const a = await appCheck(); if (a) h['X-Firebase-AppCheck'] = a; return h }
 const enc = v => typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : Number.isSafeInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
-const dec = x => !x ? null : 'stringValue' in x ? x.stringValue : 'integerValue' in x ? +x.integerValue : 'doubleValue' in x ? x.doubleValue : 'booleanValue' in x ? x.booleanValue : null;
+const dec = x => !x ? null : 'stringValue' in x ? x.stringValue : 'integerValue' in x ? +x.integerValue : 'doubleValue' in x ? x.doubleValue : 'booleanValue' in x ? x.booleanValue
+  : 'mapValue' in x ? Object.fromEntries(Object.entries(x.mapValue.fields || {}).map(([k, v]) => [k, dec(v)])) : null;
 async function getDoc(p) { const r = await gfetch(docUrl(p) + '?key=' + encodeURIComponent(KEY.k), { headers: await hdrs(true) }); if (r.status === 404) return null; if (!r.ok) throw new Error(`reading ${p} failed: ${(r.j && r.j.error && r.j.error.message) || r.status}`); const o = {}; for (const [k, v] of Object.entries(r.j.fields || {})) o[k] = dec(v); return o }
 // mask: write only these fields and keep the document's others (the account's 'ai' doc also holds the app's backup brain)
 async function setDoc(p, obj, mask) {
@@ -93,6 +95,17 @@ async function startState() {
   return C[0]
 }
 
+/* ---------- CHROMESMITH and GONK: they need the account's cards, collection and decks, and continue from its saved copies ---------- */
+const J = (d, f = 'json') => { try { return d && typeof d[f] === 'string' ? JSON.parse(d[f]) : null } catch (e) { return null } };
+const tried = x => x && x.L ? x.tried | 0 : -1;
+async function readAcct() {
+  const g = p => getDoc(`data/users/${KEY.u}/${p}`).catch(e => { log(`Could not read your ${p}:`, e.message); return undefined });
+  const [col, cards, meta, decks, tdecks, lab, gonk] = await Promise.all(['collection', 'cards', 'meta', 'decks', 'tdecks', 'lab', 'gonk'].map(g));
+  if ([col, cards, lab, gonk].includes(undefined)) return null;
+  return { ownP: col ? (col.ownP && Object.keys(col.ownP).length ? col.ownP : Object.fromEntries(Object.entries(col.own || {}).map(([k, v]) => [k + '|', v]))) : null,
+    cards: J(cards), meta: J(meta), decks: J(decks), tdecks: J(tdecks), lab: J(lab), gonk: J(gonk) }
+}
+
 /* ---------- the app page ---------- */
 async function appSource() {
   if (opt('page')) return fs.readFileSync(path.resolve(opt('page')), 'utf8');
@@ -101,6 +114,7 @@ async function appSource() {
   throw new Error('could not download the app from GitHub, and there is no saved copy yet')
 }
 let browser = null, page = null, appText = '';
+let ACCT = null; // the account data the page gets: cards, collection, decks, and the CHROMESMITH and GONK to continue
 async function openPage(ai) {
   if (page) try { await page.close() } catch (e) { }
   if (!browser) browser = await chromium.launch({ headless: true });
@@ -111,6 +125,7 @@ async function openPage(ai) {
   await page.addInitScript(() => { window.DC_RUNNER = 1; try { localStorage.setItem('dcAuto', '0') } catch (e) { } });
   await page.goto('file://' + F.app);
   await page.waitForFunction(() => window.dcRunner, null, { timeout: 120000 });
+  if (BOTS && ACCT) await page.evaluate(([x]) => window.dcRunner.acct ? window.dcRunner.acct(x, true) : false, [ACCT]);
   await page.evaluate(a => window.dcRunner.start(a), ai);
   const st = await page.evaluate(() => window.dcRunner.get());
   log(`Training BLACKWALL V${st.kept + 1} on ${os.cpus().length} cores (app ${st.appv}).`)
@@ -131,11 +146,18 @@ async function openPage(ai) {
   }
   const st0 = await startState(); log('Starting from ' + st0.from + (st0.s.ai ? ` (V${(st0.s.ai.kept | 0) + 1}, ${fmt(st0.s.ai.games | 0)} games)` : '') + '.');
   let pubWarn = -1, pub = st0.s.pub | 0, last = st0.s, lastSig = '';
+  if (BOTS) {
+    const loc = readState(), la = loc && loc.acct, ac = OFFLINE ? null : await readAcct();
+    if (ac) { ACCT = ac; if (la) for (const k of ['lab', 'gonk']) if (tried(la[k]) > tried(ac[k])) ACCT[k] = la[k] }
+    else ACCT = la || null;
+    if (!ACCT) log('CHROMESMITH and GONK need your cards from your account, so only BLACKWALL trains for now.');
+    else log(`Also training CHROMESMITH${ACCT.lab ? ` (${fmt(ACCT.lab.games | 0)} games)` : ''} and GONK${ACCT.gonk ? ` (${fmt(ACCT.gonk.games | 0)} games)` : ''}, as the app window did. Start with --blackwall-only to train BLACKWALL alone.`)
+  }
   appText = await appSource(); await openPage(st0.s.ai);
   const tStart = Date.now(); let t0 = Date.now(), g0 = null, lastHB = 0, lastApp = Date.now(), stopping = false;
   const snap = async () => { if (!page) return null; try { return await page.evaluate(() => window.dcRunner.get()) } catch (e) { return null } };
   const beat = async (on, st) => { if (OFFLINE) return; try { await setDoc(`data/users/${KEY.u}/trainer`, { at: Date.now(), v: 1, g: st ? st.games : (last.ai && last.ai.games) | 0, k: st ? st.kept : (last.ai && last.ai.kept) | 0, t: st ? st.tried : (last.ai && last.ai.tried) | 0, on, r: 1, id: RID }) } catch (e) { log('Heartbeat failed:', e.message) } };
-  const save = st => { last = { v: 1, ai: st.ai, pub, at: Date.now() }; writeState(last) };
+  const save = st => { if (ACCT && st.lab !== undefined) { if (st.lab) ACCT.lab = st.lab; if (st.gonk) ACCT.gonk = st.gonk } last = { v: 1, ai: st.ai, pub, at: Date.now(), acct: ACCT }; writeState(last) };
   // the account copy: the owner's phone and desktop app load DAEMON from it, so their game counter and version follow BLACKWALL
   // (as they did when an app window was BLACKWALL). Every 5 minutes at most, and only when something changed.
   let acctT = 0, acctSig = '', acctOk = false;
@@ -144,6 +166,23 @@ async function openPage(ai) {
     if (sg === acctSig || (!now && Date.now() - acctT < 5 * 60e3)) return; acctT = Date.now();
     try { await setDoc(`data/users/${KEY.u}/ai`, { json: JSON.stringify(st.ai) }, true); acctSig = sg; if (!acctOk) { acctOk = true; log('Saved BLACKWALL to your account, so the app shows its games and version.') } }
     catch (e) { log('Saving to your account failed:', e.message) }
+    if (BOTS && ACCT && !now) await syncBots(st);
+  };
+  // CHROMESMITH and GONK: save them to the account, unless the app trained one further meanwhile (then continue from that copy).
+  // A changed collection is picked up too. Both mean restarting the app page, which keeps every bot's progress.
+  let botsOk = false;
+  const syncBots = async st => {
+    const ac = await readAcct(); if (!ac) return; let reopen = false; save(st);
+    for (const [k, nm] of [['lab', 'CHROMESMITH'], ['gonk', 'GONK']]) {
+      const mine = st[k] || null;
+      if (tried(ac[k]) > tried(mine)) { log(`Your app trained ${nm} further (${tried(ac[k])} changes tested), so the runner continues from that copy.`); ACCT[k] = ac[k]; reopen = true }
+      else if (mine && tried(mine) > tried(ac[k])) { try { await setDoc(`data/users/${KEY.u}/${k}`, { json: JSON.stringify(mine) }, true); ACCT[k] = mine } catch (e) { log(`Saving ${nm} to your account failed:`, e.message) } }
+    }
+    const sig = x => JSON.stringify(x || null);
+    if (sig(ac.ownP) !== sig(ACCT.ownP) || Object.keys(ac.cards || {}).length !== Object.keys(ACCT.cards || {}).length || sig(ac.decks) !== sig(ACCT.decks)) {
+      log('Your collection or decks changed, so the runner picks them up.'); Object.assign(ACCT, { ownP: ac.ownP, cards: ac.cards, meta: ac.meta, decks: ac.decks, tdecks: ac.tdecks }); reopen = true }
+    if (!botsOk && (st.lab || st.gonk)) { botsOk = true; log('Saved CHROMESMITH and GONK to your account.') }
+    if (reopen) { last.acct = ACCT; writeState(last); await openPage(st.ai); g0 = null }
   };
   const quit = async () => { if (stopping) return; stopping = true; const st = await snap(); if (st && st.ai) save(st); const a = last.ai; if (a) await saveAcct({ ai: a, kept: a.kept | 0, tried: a.tried | 0, games: a.games | 0 }, true); await beat(false, st); log('Progress saved. BLACKWALL stopped.'); try { await browser.close() } catch (e) { } process.exit(0) };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
@@ -156,7 +195,8 @@ async function openPage(ai) {
     const sig = st.kept + '/' + st.tried; if (sig !== lastSig) { lastSig = sig; save(st) }
     const rate = (st.games - g0) / Math.max(1, (Date.now() - t0) / 1000);
     const warm = st.games === g0 && st.tried === (st0.s.ai ? st0.s.ai.tried | 0 : 0) && Date.now() - tStart < 15 * 60e3;
-    log(`V${st.kept + 1} · ${fmt(st.games)} games · ${Math.round(rate)} games/s · ${st.tried} changes tested · ${st.workers} workers` + (warm ? ' · warming up (first a check against the built-in DAEMON, a few minutes on a slower computer)' : ''));
+    log(`V${st.kept + 1} · ${fmt(st.games)} games · ${Math.round(rate)} games/s · ${st.tried} changes tested · ${st.workers} workers` + (warm ? ' · warming up (first a check against the built-in DAEMON, a few minutes on a slower computer)' : '')
+      + (BOTS && ACCT ? ` | CHROMESMITH ${st.labN ? fmt(st.labN.games) : '-'}${st.labOn ? '' : ' (idle)'} · GONK ${st.gonkN ? fmt(st.gonkN.games) : '-'}${st.gkOn ? '' : st.gkMsg === 'nocards' ? ' (needs more cards in your collection)' : ' (idle)'}` : ''));
     await saveAcct(st);
     if (!OFFLINE && st.kept > pub) {
       try { const W = await page.evaluate(() => window.dcRunner.brain()); if (!W || W.length >= 150000) { if (pubWarn !== st.kept) { pubWarn = st.kept; log(`Could not publish V${st.kept + 1}: the brain is ${W ? 'too big (' + W.length + ' characters, the limit is 150000)' : 'not valid'}.`) } } else { await setDoc('blackwall/brain', { W, kept: st.kept, games: Math.min(1e12, st.games), at: Date.now(), v: 1 }); pub = st.kept; save(st); log(`Published BLACKWALL V${st.kept + 1}.`) } }
