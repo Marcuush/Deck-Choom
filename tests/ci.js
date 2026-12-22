@@ -67,6 +67,7 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
   const fresh = async () => { const q = await b.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.addInitScript(() => { localStorage.setItem('dcAuto', '0') }); await q.goto('file://' + file); await q.waitForTimeout(2500); return q };
   let WR, PK; try { WR = await (await fresh()).evaluate(WATCH.watch, WN) } catch (e) { WR = { error: e.message } }
   try { PK = await (await fresh()).evaluate(WATCH.peek, PN) } catch (e) { PK = { error: e.message } }
+  let OL; try { OL = await (await fresh()).evaluate(WATCH.own, PN) } catch (e) { OL = { error: e.message } }
   // every page: open it on a phone-sized screen (owner tools unlocked) and fail on any page error or console error
   let AP; try { const q = await b.newPage({ viewport: { width: 390, height: 844 } }), ce = [];
     q.on('pageerror', e => ce.push('page error: ' + e.message));
@@ -99,6 +100,7 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
   chk('rival-chooses-in-play', RC && RC.asked && RC.done, JSON.stringify(RC));
   chk('live-rule-checker', !D.rk, (D.rk || 0) + ' problems in ' + D.turns + ' turns');
   chk('watch-moves', WR && WR.n >= Math.min(WN, 400) && WR.V && !Object.keys(WR.V).length, JSON.stringify(WR && (WR.V || WR.error)).slice(0, 300));
+  chk('no-peeking-own-legends', OL && OL.checked > 50 && OL.calls > 5 && OL.diff && !OL.diff.length, JSON.stringify(OL).slice(0, 300));
   chk('no-peeking', PK && PK.checked > 50 && PK.diff && !PK.diff.length, JSON.stringify(PK).slice(0, 300));
   if (errs.length) chk('no-page-errors', false, errs.slice(0, 3).join(' | ')); else chk('no-page-errors', true);
   for (const r of res) console.log((r.pass ? 'PASS ' : 'FAIL ') + r.id + (r.extra && !r.pass ? '  (' + r.extra + ')' : ''));
