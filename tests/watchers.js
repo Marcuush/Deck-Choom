@@ -76,4 +76,15 @@ module.exports = { watch: (N)=>{const g=window.__T.g;const V={};const bad=(k,m)=
  const W={...g('WD')};W.look=2;
  const gm=g('game');const t0=Date.now();let n=0;
  for(let k=0;k<N&&Date.now()-t0<(N>1000?1500000:240000);k++){gm(T[k%T.length],T[(k*17+3)%T.length],9100+k,k%2==0,W,W);n++}
- out.games=n;out.look=W.look;out.lkA=W.lkA;return out} };
+ out.games=n;out.look=W.look;out.lkA=W.lkA;return out}, own: (N)=>{const g=window.__T.g;const out={checked:0,calls:0,diff:[]};window.__pr=g('rng')(777);window.__out=out;
+ // own face-down Legends: the bot doesn't know them either. Shuffle which hidden Legend sits where (keeping the ones it has looked at)
+ // and the Call choice (Call or not, which spot) must stay the same.
+ const cs=g('callStep');window.__cs=cs;
+ g(`callStep=function(p,o,r,X,W){if(!p.sim&&!p.human&&window.__pr()<.5&&p.L.filter(l=>!l.up&&!l.gone&&!l.seen).length>=2){const out=window.__out;
+   const run=(alt)=>{const P=cloneSide(p),Q=cloneSide(o);P.opp=Q;Q.opp=P;P.X=null;Q.X=null;if(alt){const u=P.L.filter(l=>!l.up&&!l.gone&&!l.seen);const cs=u.map(l=>[l.c,l.f]);cs.push(cs.shift());u.forEach((l,i)=>{l.c=cs[i][0];l.f=cs[i][1]})}
+     const d0=P.L.map(l=>l.up);const Y={...X};const sd=(p.tn||0)*97+p.ed;window.__cs(P,Q,rng(sd),Y,W);return P.L.map((l,i)=>l.up&&!d0[i]?i:-1).filter(i=>i>=0).join(',')+'|'+Y.paidCalls};
+   const a=run(0),b=run(1);out.checked++;if(a.split('|')[0])out.calls++;if(a!==b&&out.diff.length<8)out.diff.push(a+' vs '+b+' turn '+p.tn)}
+  return window.__cs(p,o,r,X,W)}`);
+ const T=g('tournOpps()');const W={...g('WD')};const gm=g('game');const t0=Date.now();let n=0;
+ for(let k=0;k<N&&Date.now()-t0<(N>1000?1500000:240000);k++){gm(T[k%T.length],T[(k*11+2)%T.length],5100+k,k%2==0,W,W);n++}
+ out.games=n;return out} };

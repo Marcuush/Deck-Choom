@@ -139,4 +139,18 @@ module.exports = ()=>{const g=window.__T.g,S=window.__T.S,t={};
  T('tyger',()=>{const a=P(),o=P();link(a,o);const l=L(a,'Viktor Vektor: Sit Down and Relax',{up:false});DP(a,o,"Tyger's Whisper",2);return l.up});
  // Westbrook Netrunner: until your next turn, rival Legends can't steal friendly Gigs below their power
  T('westbrook',()=>{const a=P(),o=P();link(a,o);DP(a,o,'Westbrook Netrunner');G(a,[[6,3],[12,9]]);const v={c:C('V: Corporate Exile'),p:6,f:{},leg:1,gl:[],gear:0};o.field.push(v);g('stealGigs')(o,a,2,v,6);return o.g.length===1&&o.g[0].v===9});
+ // 2026-12-22 (seventh check): your own face-down Legends are hidden from you too (official guide: "flip one face-up at random")
+ // T-Bug Amateur Philosopher: Defeated: look at all friendly face-down Legends, then you MAY Call one for free
+ T('tbugBot',()=>{const a=P(),o=P();link(a,o);const l1=L(a,'Viktor Vektor: Sit Down and Relax',{up:false}),l2=L(a,'Goro Takemura: Hands Unclean',{up:false});const u=U(a,'T-Bug: Amateur Philosopher');g('kill')(a,u,o);return l1.seen&&l2.seen&&(l1.up?1:0)+(l2.up?1:0)===1});
+ T('tbugNo',()=>{const a=P(),o=P();link(a,o);a.human=1;const l1=L(a,'Viktor Vektor: Sit Down and Relax',{up:false}),l2=L(a,'Goro Takemura: Hands Unclean',{up:false});const u=U(a,'T-Bug: Amateur Philosopher');g('PQ={ans:[-1],i:0,need:null}');try{g('kill')(a,u,o)}finally{g('PQ=null')}return l1.seen&&l2.seen&&!l1.up&&!l2.up});
+ T('tbugOnce',()=>{const a=P(),o=P();link(a,o);a.callT=1;const l1=L(a,'Viktor Vektor: Sit Down and Relax',{up:false});const u=U(a,'T-Bug: Amateur Philosopher');g('kill')(a,u,o);return l1.seen&&!l1.up});
+ // Kiroshi Optics: Attack: look at a friendly face-down Legend (bots remember it too)
+ T('kiroBot',()=>{const a=P(),o=P();link(a,o);const l1=L(a,'Viktor Vektor: Sit Down and Relax',{up:false});const u=U(a,'Swordwise Huscle');u.f.kir=1;g('atkTrig')(a,o,u,3,{money:0});return !!l1.seen&&!l1.up});
+ // which Legend a bot Calls: never by what an unseen one is; a seen good one is picked
+ T('lgPkHidden',()=>{const a=P(),o=P();link(a,o);const l1=L(a,'Viktor Vektor: Sit Down and Relax',{up:false}),l2=L(a,'Goro Takemura: Hands Unclean',{up:false});const x=g('lgPk')(a,o,[l1,l2],0),y0=[l1.c,l1.f];l1.c=l2.c;l1.f=l2.f;l2.c=y0[0];l2.f=y0[1];const y=g('lgPk')(a,o,[l1,l2],0);return x===y});
+ T('lgPkSeen',()=>{const a=P(),o=P();link(a,o);const l1=L(a,'Viktor Vektor: Sit Down and Relax',{up:false}),l2=L(a,'Goro Takemura: Hands Unclean',{up:false,seen:1});const lv=g('legVal');return g('lgPk')(a,o,[l1,l2],0)===(lv(a,o,l2)>=lv(a,o,l1)?l2:l1)});
+ // Johnny Silverhand Rocking Renegade: costs 2, 1 less per friendly 8+ Gig
+ T('jrrCost',()=>{const a=P();G(a,[[10,8],[6,3]]);const c1=g('jrrC')(a);G(a,[[10,8],[12,9],[6,3]]);return c1===1&&g('jrrC')(a)===0});
+ // Alt Cunningham Soulkiller Architect: next Program -1 per friendly min Gig, to a minimum of 1
+ T('altPd',()=>{const a=P(),o=P();link(a,o);const l=L(a,'Alt Cunningham: Soulkiller Architect');G(a,[[6,1],[6,1],[6,4]]);const c=C('Industrial Assembly');return g('pCost')(a,c,o)===Math.max(Math.min(1,c.cost),c.cost-2)});
  return t};
