@@ -17,6 +17,7 @@ const PLAYGORO = require('./play-goro.js');
 const PLAYALL = require('./play-every-card.js');
 const WATCH = require('./watchers.js');
 const BWSYNC = require('./blackwall-sync.js');
+const CDATA = require('./card-data.js');
 // more games on the nightly run (set by .github/workflows/checks.yml)
 const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES || 150;
 (async () => {
@@ -50,6 +51,7 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
     try { for (const v of ['home', 'owned', 'build', 'decks', 'lab', 'rules']) { location.hash = '#' + v } out.pages = true } catch (e) { out.pages = 'error: ' + e.message }
     return out
   });
+  let CD; try { CD = await p.evaluate(CDATA.page) } catch (e) { CD = { error: e.message } }
   let CR; try { CR = await p.evaluate(CARDS) } catch (e) { CR = { error: e.message } }
   try { Object.assign(CR, await p.evaluate(CARDS2)) } catch (e) { CR.cases2 = 'error: ' + e.message }
   try { Object.assign(CR, await p.evaluate(CARDS3)) } catch (e) { CR.cases3 = 'error: ' + e.message }
@@ -99,6 +101,9 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
     else pass = D[v] === 0;
     chk(r.id, pass, v in D ? D[v] + ' problems in ' + D.turns + ' turns' : '');
   }
+  chk('card-stats-as-printed', CD.facts && CDATA.hash(CD.facts) === CDATA.FACTS, 'a stat, tag, colour or rarity changed: check it against the real card, then update FACTS in tests/card-data.js to ' + (CD.facts ? CDATA.hash(CD.facts) : CD.error));
+  chk('card-printings', CD.noPrint && !CD.noPrint.length && !CD.noSet.length, JSON.stringify([CD.noPrint, CD.noSet]));
+  chk('card-fixes-reach-saved-data', CD.saved); chk('card-previews-kept-from-bots', CD.preview);
   for (const k in CR) chk('card-' + k, CR[k] === true, String(CR[k]));
   chk('play-every-card', PA && !PA.error && PA.nFail === 0 && PA.acts > 150, JSON.stringify(PA && { acts: PA.acts, paid: PA.paid, nFail: PA.nFail, fail: PA.fail, error: PA.error }));
   chk('alt-cunningham-in-play', PA && PA.both && PA.notAuto && PA.replayAfter && PA.discount, JSON.stringify(PA && { both: PA.both, notAuto: PA.notAuto, replayAfter: PA.replayAfter, discount: PA.discount }));
