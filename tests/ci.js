@@ -14,6 +14,7 @@ const CARDS2 = require('./card-cases2.js');
 const PLAYGORO = require('./play-goro.js');
 const PLAYALL = require('./play-every-card.js');
 const WATCH = require('./watchers.js');
+const BWSYNC = require('./blackwall-sync.js');
 // more games on the nightly run (set by .github/workflows/checks.yml)
 const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES || 150;
 (async () => {
@@ -79,6 +80,7 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
       const r = await q.evaluate(v => { const s = document.getElementById(v); return { on: !!s && s.classList.contains('on'), len: s ? s.innerText.trim().length : 0 } }, v);
       if (!r.on || r.len < 20) bad.push(v + ' did not show'); for (const e of ce.slice(n0)) bad.push(v + ': ' + e) }
     AP = { n: V.length, bad }; await q.close() } catch (e) { AP = { error: e.message } }
+  let BS; try { BS = await BWSYNC(b, 'file://' + file) } catch (e) { BS = { error: { ok: false, msg: e.message } } }
   await p.waitForTimeout(1500); await b.close();
   const D = R.D, res = [];
   const chk = (id, pass, extra) => res.push({ id, pass: !!pass, extra });
@@ -96,6 +98,7 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
   for (const k in CR) chk('card-' + k, CR[k] === true, String(CR[k]));
   chk('play-every-card', PA && !PA.error && PA.nFail === 0 && PA.acts > 150, JSON.stringify(PA && { acts: PA.acts, paid: PA.paid, nFail: PA.nFail, fail: PA.fail, error: PA.error }));
   chk('alt-cunningham-in-play', PA && PA.both && PA.notAuto && PA.replayAfter && PA.discount, JSON.stringify(PA && { both: PA.both, notAuto: PA.notAuto, replayAfter: PA.replayAfter, discount: PA.discount }));
+  for (const k in BS) chk('blackwall-sync-' + k, BS[k].ok, JSON.stringify(BS[k]));
   chk('goro-block-in-play', GB && GB.def && GB.asked && GB.done, JSON.stringify(GB));
   chk('rival-chooses-in-play', RC && RC.asked && RC.done, JSON.stringify(RC));
   chk('live-rule-checker', !D.rk, (D.rk || 0) + ' problems in ' + D.turns + ' turns');

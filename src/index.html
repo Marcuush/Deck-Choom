@@ -948,7 +948,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.22-1'; // bump on every change: date plus a number
+const APPV='2026.12.30-1'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
@@ -1182,7 +1182,7 @@ setTimeout(()=>{if(!cloudIn&&!cloudBusy)autoStart()},20000);
   const [a,b,c,dd,ai,lb,ph,mt,gk,pq,vd]=await Promise.all([col.doc('collection').get(),col.doc('cards').get(),col.doc('meta').get(),col.doc('decks').get(),col.doc('ai').get().catch(()=>null),col.doc('lab').get().catch(()=>null),col.doc('photos').get().catch(()=>null),col.doc('matches').get().catch(()=>null),col.doc('gonk').get().catch(()=>null),col.doc('practice').get().catch(()=>null),col.doc('video').get().catch(()=>null)]);
   // the account has answered: pause any training that started early on this device's copy, merge, then start again from the better brain
   cloudBusy=true;if(TR.on||LAB.on||GK.on){TR.on=false;LAB.on=false;GK.on=false;await sleep(1500)}autoDone=false;
-  if(ai&&ai.exists){const x=JSON.parse(ai.data().json||'null');if(x&&x.W&&(!S.ai||(x.kept||0)+(x.tried||0)>=(S.ai.kept||0)+(S.ai.tried||0)))S.ai=x;const bk=JSON.parse(ai.data().bak||'null');if(bk&&!S.aiBak)S.aiBak=bk}
+  if(ai&&ai.exists){const x=JSON.parse(ai.data().json||'null');if(x&&x.W&&!aiAhead(S.ai,x))S.ai=x;const bk=JSON.parse(ai.data().bak||'null');if(bk&&!S.aiBak)S.aiBak=bk}
   if(lb&&lb.exists){const x=JSON.parse(lb.data().json||'null');if(x&&x.L&&(!S.lab||(x.tried||0)>=(S.lab.tried||0)))S.lab=x;const bk=JSON.parse(lb.data().bak||'null');if(bk&&!S.labBak)S.labBak=bk}
   let oldPh={};if(ph&&ph.exists){oldPh=JSON.parse(ph.data().json||'{}')}
   try{await loadArt()}catch(e){}
@@ -1208,12 +1208,24 @@ setTimeout(()=>{if(!cloudIn&&!cloudBusy)autoStart()},20000);
 /* ---------- training computer: one always-on device trains the bots and saves them to this account; other devices stop training and pick up its results ---------- */
 var TRAINER_OTHER=false,trHB=0,trPull=0,trLock=null;function isTrainer(){if(RUNNER)return true;try{return localStorage.getItem('dcTrainer')==='1'}catch(e){return false}}
 const TR_FRESH=15*60e3;
+// is DAEMON x further along than y? more kept upgrades first, then more changes tested, then more games
+function aiAhead(x,y){for(const k of ['kept','tried','games']){const d=((x&&x[k])||0)-((y&&y[k])||0);if(d)return d>0}return false}
+// this device is signed in to BLACKWALL's own account: DAEMON follows BLACKWALL's saved progress. An idle DAEMON takes every update;
+// a training one pauses for it only when BLACKWALL is on a newer version, then carries on from there
+async function bwFollow(col){const h=BW_HB,k=(S.ai&&S.ai.kept)|0;if(!(h.k>k)&&(TR.on||!(h.g>((S.ai&&S.ai.games)||0))))return;
+  const d=await col.doc('ai').get();let x=d&&d.exists?JSON.parse(d.data().json||'null'):null;
+  // no newer copy saved in the account (an older runner doesn't save one): take the published brain, and measure it against the built-in AI again (bv:0)
+  if(h.k>k&&!(x&&x.W&&(x.kept|0)>k)){const p=await bwSrc();let W=null;try{W=p&&poolClean(JSON.parse(p.W))}catch(e){}
+    x=W&&Object.keys(W).length>=12?{...(S.ai||{tried:0,log:[],vsBase:.5}),W:{...W,v3:1},kept:p.kept|0,games:p.games||0,bv:0,last:{t:Date.now(),txt:`Took BLACKWALL V${(p.kept|0)+1}'s published brain.`}}:null}
+  const newer=()=>x&&x.W&&!isTrainer()&&aiAhead(x,S.ai)&&(!TR.on||(x.kept|0)>((S.ai&&S.ai.kept)|0));if(!newer())return;
+  // wait for the running test round to stop first, so two training loops never run at once
+  const on=TR.on;if(on){TR.on=false;while(TR.busy&&!TR.on)await sleep(250);if(TR.on)return}
+  if(newer()){S.ai=x;applyAI();saveLocal()}if(on)trainLoop();try{renderTrain()}catch(e){}}
 async function trainerCheck(col){if(!col)return;clearInterval(trHB);clearInterval(trPull);TRAINER_OTHER=false;
   if(isTrainer()){const beat=()=>{const a=S.ai||{};col.doc('trainer').set({at:Date.now(),v:1,g:a.games|0,k:a.kept|0,t:a.tried|0,on:!!TR.on}).catch(()=>{});bwPublish()};beat();trHB=setInterval(beat,2*60e3);trWake();trNote();return}
   // other devices: read BLACKWALL's heartbeat now and every 5 minutes, so they can show whether it is training and how many games it has played
   const rd=async()=>{try{const d=await col.doc('trainer').get();if(d&&d.exists){const x=d.data()||{};BW_HB={at:+x.at||0,g:+x.g||0,k:x.k==null?null:+x.k,t:+x.t||0,on:x.on!==false}}}catch(e){}BW_SEEN=!!BW_HB&&Date.now()-BW_HB.at<TR_FRESH;
-    // the BLACKWALL runner saves its progress to this account every few minutes: while this device is not training DAEMON itself, take that copy, so DAEMON's games and version here follow BLACKWALL
-    if(BW_SEEN&&!TR.on&&BW_HB.g>(S.ai?.games|0))try{const d=await col.doc('ai').get();const x=d&&d.exists?JSON.parse(d.data().json||'null'):null;if(x&&x.W&&!TR.on&&(x.kept||0)+(x.tried||0)>=(S.ai?.kept||0)+(S.ai?.tried||0)&&(x.games|0)>(S.ai?.games|0)){S.ai=x;applyAI();saveLocal();try{renderTrain()}catch(e){}}}catch(e){}
+    if(BW_SEEN)try{await bwFollow(col)}catch(e){}
     trNote();try{botStats();homeLive()}catch(e){}};
   await rd();trPull=setInterval(rd,5*60e3)}
 // BLACKWALL status for other devices, from its heartbeat
@@ -2266,7 +2278,8 @@ function aiVerTrack(){const a=S.ai;if(!a)return;const v=(a.kept|0)+1;let h=Array
   if(h.length>40)h=[h[0],...h.slice(-39)];a.vh=h}
 function verHtml(){const a=S.ai,v=((a&&a.kept)|0)+1,me=isTrainer()?'BLACKWALL':'DAEMON',h=(a&&a.vh)||[{v:1,txt:'The basic DAEMON: built-in settings, before any training.'}];
   return `<h3>Versions</h3><p class="small">${me} is on <b>V${v}</b>. V1 is the basic bot, and every improvement it keeps after testing adds one.${!isTrainer()&&a&&a.bwV?` BLACKWALL, the training computer's bot, is on <b>V${a.bwV}</b>.`:''}</p><ul class="small vlist">${h.slice().reverse().map(e=>`<li><b>${e.v2?`V${e.v} to V${e.v2}`:'V'+e.v}</b>${e.t?` · ${ago(e.t)}`:''}: ${esc(e.txt||'')}</li>`).join('')}</ul>`}
-function saveAI(){try{aiVerTrack()}catch(e){}saveLocal();if(db&&uid&&cloudIn)db.collection('data/users/'+uid).doc('ai').set({json:JSON.stringify(S.ai),bak:JSON.stringify(S.aiBak||null)}).catch(()=>{})}
+// while BLACKWALL is checking in on this account, the account's copy is BLACKWALL's: this device's DAEMON is saved on the device only
+function saveAI(){try{aiVerTrack()}catch(e){}saveLocal();if(db&&uid&&cloudIn&&(isTrainer()||!BW_SEEN))db.collection('data/users/'+uid).doc('ai').set({json:JSON.stringify(S.ai),bak:JSON.stringify(S.aiBak||null)}).catch(()=>{})}
 
 /* ---------- shared DAEMON (phone app, signed in): every player's DAEMON shares its brain; each one is checked and tested here before it is used ---------- */
 // switched off on 2026-12-14 (council review: risk without measured users). Code kept; to turn it back on, set POOL_ENABLED=true AND open the pool rule in firestore.rules first.
@@ -2294,7 +2307,8 @@ async function poolStep(cur,seed){S.ai.poolT=Date.now();await poolUp();let snap;
   saveAI();renderTrain()}
 // BASEV 6 (2026-12-20): the rules fixes changed how games play out, so every DAEMON and BLACKWALL measures itself against the built-in AI again before its next improvement counts
 const BASEV=6;
-async function trainLoop(){if(TR.on)return;TR.on=true;TR.pool=TR.pool||trainPool();renderTrain();
+async function trainLoop(){if(TR.on)return;TR.on=true;TR.busy=true;try{await trainRun()}finally{TR.busy=false}}
+async function trainRun(){TR.pool=TR.pool||trainPool();renderTrain();
   S.ai=S.ai||{W:{...W0},tried:0,kept:0,games:0,log:[],vsBase:.5};
   // the built-in AI it is checked against changes when the app gets a play upgrade: measure the current AI against the new one again, or every change would fail the final check
   if(S.ai.bv!==BASEV){const v=await duel({...W0,...S.ai.W},W0,2000,4242);if(v>=0){S.ai.vsBase=v;S.ai.bv=BASEV;saveAI()}}
