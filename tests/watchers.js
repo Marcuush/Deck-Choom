@@ -24,7 +24,7 @@ module.exports = { watch: (N)=>{const g=window.__T.g;const V={};const bad=(k,m)=
  // fights
  const fi=g('fight');window.__fi=fi;
  g(`fight=function(p,o,u,t,ap,blocked){const B=window.__bad,cn=x=>x&&x.c?x.c.n:'?';if(!p.sim){if(window.__atk&&blocked)window.__atk.blocked=1;
-   if(blocked&&!t.f.blk&&!(t.dx>0))B('block-without-blocker',cn(t));
+   if(blocked&&!t.f.blk)B('block-without-blocker',cn(t));
    if(blocked&&!t.spent)B('blocker-not-spent',cn(t))}
    const inU=p.field.includes(u),inT=o.field.includes(t);
    const a=Math.max(0,ap+(u.fpw||0)+(u.f.msl&&t.leg?2:0)),d=Math.max(0,eff(t)+(t.fpw||0)+(t.f.msl&&u.leg?2:0));const tG=t.gl?t.gl.length:0,uG=u.gl?u.gl.length:0;

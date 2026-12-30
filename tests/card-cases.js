@@ -19,7 +19,7 @@ module.exports = ()=>{const g=window.__T.g,S=window.__T.S,out={};
  // 4 Rogue Preem Solo face-up in the Legends area, each stolen Gig
  {const a=P(),o=P();link(a,o);L(a,'Rogue Amendiares: Preem Solo');o.hand=[C('Floor It'),C('Floor It')];G(o,[[6,4],[8,3]]);const u={c:C('V: Corporate Exile'),p:12,f:{},leg:1,gl:[],gear:0};a.field.push(u);const h0=a.hand.length;g('stealHit')(a,o,u,12,2,{money:0});t.rogue=a.hand.length===h0+1&&o.hand.length===1}
  // 5 Rogue Queen of the Afterlife: Gig lower than the thief's power
- {const a=P(),o=P();link(a,o);U(a,'Rogue Amendiares: Queen of the Afterlife');const th=U(a,'Swordwise Huscle');G(o,[[6,2]]);const X={money:0};g('stealHit')(a,o,th,3,1,X);t.rqa=X.money===2;
+ {const a=P(),o=P();link(a,o);a.ed=4;U(a,'Rogue Amendiares: Queen of the Afterlife');const th=U(a,'Swordwise Huscle');G(o,[[6,2]]);const X={money:0};g('stealHit')(a,o,th,3,1,X);t.rqa=X.money===2;
   const a2=P(),o2=P();link(a2,o2);U(a2,'Rogue Amendiares: Queen of the Afterlife');const th2=U(a2,'Japantown Jonin');G(o2,[[6,3]]);const X2={money:0};g('stealHit')(a2,o2,th2,2,1,X2);t.rqaNo=X2.money===0}
  // 6 Yorinobu Steel Dragon draws when a rival ARASAKA Unit is defeated
  {const a=P(),o=P();link(a,o);U(a,'Yorinobu Arasaka: Steel Dragon');const v=U(o,'Augmented Negotiators');const h0=a.hand.length;g('kill')(o,v,a);t.ysd=a.hand.length===h0+1}
@@ -115,7 +115,7 @@ module.exports = ()=>{const g=window.__T.g,S=window.__T.S,out={};
  // Trauma Team Operatives costs 1 less per Unit in your trash, min 1
  {const a=P(),o=P();link(a,o);a.trash=Array.from({length:9},()=>C('Swordwise Huscle'));t2.tto=g('pCost')(a,C('Trauma Team Operatives'),o)===1}
  // the live rule checker catches an illegal attack (a Unit with Lag) and logs it
- {const a=P(),o=P();link(a,o);g('RKLOG=[]');const u=U(a,'Swordwise Huscle',{lag:true});G(o,[[6,2]]);g('doAtk')(a,o,u,3,'gig',{money:0});t2.rkCatch=g('RKLOG').length===1&&/Lag/.test(g('RKLOG')[0]);g('RKLOG=[]')}
+ {const a=P(),o=P();link(a,o);const u=U(a,'Swordwise Huscle',{lag:true});G(o,[[6,2]]);a.human=1;g('RKLOG=[]');g('doAtk')(a,o,u,3,'gig',{money:0});t2.rkCatch=g('RKLOG').length===1&&/Lag/.test(g('RKLOG')[0]);g('RKLOG=[]')}
  // Jackie Welles (Mama's Favorite) as a face-up Legend: pay 1, the Legend is defeated instead and leaves the game
  {const a=P(),o=P();link(a,o);const j=L(a,"Jackie Welles: Mama's Favorite");const u=U(a,'Animals Wrecker');a.left=1;g('kill')(a,u,o);t2.jmfLeg=a.field.includes(u)&&j.gone===true&&a.left===0}
  // ...and not when it is face down

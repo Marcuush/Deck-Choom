@@ -11,6 +11,8 @@ const file = path.join(os.tmpdir(), 'deck-choom-test.html'); fs.writeFileSync(fi
 const RULES = require('./rules.json');
 const CARDS = require('./card-cases.js');
 const CARDS2 = require('./card-cases2.js');
+const CARDS3 = require('./card-cases3.js');
+const PLAYCH = require('./play-choices.js');
 const PLAYGORO = require('./play-goro.js');
 const PLAYALL = require('./play-every-card.js');
 const WATCH = require('./watchers.js');
@@ -52,6 +54,7 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
   let CD; try { CD = await p.evaluate(CDATA.page) } catch (e) { CD = { error: e.message } }
   let CR; try { CR = await p.evaluate(CARDS) } catch (e) { CR = { error: e.message } }
   try { Object.assign(CR, await p.evaluate(CARDS2)) } catch (e) { CR.cases2 = 'error: ' + e.message }
+  try { Object.assign(CR, await p.evaluate(CARDS3)) } catch (e) { CR.cases3 = 'error: ' + e.message }
   // on DAEMON's turn in Play, a card that lets you (the rival) choose stops and asks you; the turn then runs again with your answer
   let RC; try { RC = await p.evaluate(async () => { const g = window.__T.g, S = window.__T.S; localStorage.setItem('dcShowOff', '1'); location.hash = '#practice';
     g('pxStart')(0, -1, 'normal', 1, 0, 'daemon'); const PX = g('PX'), D = PX.D, H = PX.H, c = S.cards['fool on the hill']; D.hand = [c, c, c]; D.ed = 6; H.left = 0; PX.cur = 1; PX.t = 2; PX.ph = 'x';
@@ -64,6 +67,7 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
     if (!asked) return { asked, ph: PX.ph }; for (let k = 0; k < 10 && PX.cur === 1; k++) { if (PX.ph === 'pick') { const n = PX.pq.need; document.querySelector(`[data-pxq="${/Fool on the Hill/.test(n.q) ? 1 : Math.max(0, n.di)}"]`).click() } await wait(() => PX.cur !== 1 || PX.ph === 'pick') }
     done = PX.cur === 0 && PX.log.some(e => /2 cards go to the trash/.test(e.t || '')); localStorage.removeItem('dcShowOff'); } finally { g('mainPhase=window.__mp') } return { asked, done, cur: PX.cur, ph: PX.ph, log: PX.log.slice(-6).map(e => e.t) } }) } catch (e) { RC = { error: e.message } }
   let GB; try { GB = await p.evaluate(PLAYGORO) } catch (e) { GB = { error: e.message } }
+  let PC; try { PC = await p.evaluate(PLAYCH) } catch (e) { PC = { error: e.message } }
   // every card and every ability you can use in Play, through Play's own buttons, on a fresh page
   let PA; try { const q = await b.newPage(); q.on('pageerror', e => errs.push(e.message)); await q.addInitScript(() => { localStorage.setItem('dcAuto', '0') }); await q.goto('file://' + file); await q.waitForTimeout(2500); PA = await q.evaluate(PLAYALL); await q.close() } catch (e) { PA = { error: e.message } }
   // the watchers patch the engine, so they run on a fresh page each
@@ -105,6 +109,7 @@ const WN = +process.env.DC_WATCH_GAMES || 400, PN = +process.env.DC_PEEK_GAMES |
   chk('alt-cunningham-in-play', PA && PA.both && PA.notAuto && PA.replayAfter && PA.discount, JSON.stringify(PA && { both: PA.both, notAuto: PA.notAuto, replayAfter: PA.replayAfter, discount: PA.discount }));
   for (const k in BS) chk('blackwall-sync-' + k, BS[k].ok, JSON.stringify(BS[k]));
   chk('goro-block-in-play', GB && GB.def && GB.asked && GB.done, JSON.stringify(GB));
+  for (const k of ['screwAsked', 'screwDone', 'aftAsked', 'aftDone', 'tyger', 'rkSplit', 'rkKept']) chk('play-choice-' + k, PC && PC[k] === true, JSON.stringify(PC));
   chk('rival-chooses-in-play', RC && RC.asked && RC.done, JSON.stringify(RC));
   chk('live-rule-checker', !D.rk, (D.rk || 0) + ' problems in ' + D.turns + ' turns');
   chk('watch-moves', WR && WR.n >= Math.min(WN, 400) && WR.V && !Object.keys(WR.V).length, JSON.stringify(WR && (WR.V || WR.error)).slice(0, 300));
