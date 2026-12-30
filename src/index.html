@@ -952,7 +952,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.30-2'; // bump on every change: date plus a number
+const APPV='2026.12.30-4'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.

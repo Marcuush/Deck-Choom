@@ -952,7 +952,7 @@ const BOTS=[{id:'daemon',n:'DAEMON',d:'Balanced. Plays the best move it can find
   {id:'glitch',n:'GLITCH',d:'Tricky. Keeps Eddies open for Quick cards and surprise Legend Calls.',W:{resv:1,rxS:1,rCall:1,progW:1.2,sellV:1,legPick:1,lastAll:1},pref:d=>archOfDeck(d)!=='ctl'&&d.list.filter(c=>c.type==='Program').length>=16},
   {id:'chromesmith',n:'CHROMESMITH',d:'The deck AI. Plays DAEMON\'s best moves with the deck he has spent the most games perfecting.',W:{}},
   {id:'gonk',n:'GONK',d:'Builds from your cards. Plays DAEMON\'s best moves with the deck he built from the cards you own.',W:{}}];BOTS.splice(1,0,BOTS.pop());BOTS.splice(1,0,BOTS.pop());
-const APPV='2026.12.30-2'; // bump on every change: date plus a number
+const APPV='2026.12.30-4'; // bump on every change: date plus a number
 const STYLE={daemon:'Balanced',razor:'Aggro',bastion:'Control',glitch:'Programs'};const isSon=id=>id==='razor'||id==='bastion'||id==='glitch';
 const botLabel=b=>isSon(b.id)?`DAEMON (${STYLE[b.id]})`:b.n;
 // BLACKWALL as a Play opponent: only on the owner's device (a screen gate, like Owner tools). It plays with BLACKWALL's latest brain at the Strongest setting.
@@ -1623,6 +1623,14 @@ function gigSet(p,o){p.gigs=p.g.length;o.gigs=o.g.length;if(p.ot&&!p.otW&&!o.otW
 function stealGigs(p,o,n,u,ap){const got=[];const ok=x=>!(u&&o.cfT&&x.v>ap)&&!(u&&u.leg&&o.wbT&&x.v<ap);for(let i=0;i<n;i++){let bi=-1;o.g.forEach((x,j)=>{if(ok(x)&&(bi<0||x.v>o.g[bi].v))bi=j});if(bi<0)break;{const c=o.g.filter(ok),y=PICK(p,c,o.g[bi],{q:'Steal which Gig?',lab:LGg});if(y)bi=o.g.indexOf(y)}
   if(u&&o.field.some(z=>z.f.amd)){const v=o.g[bi].v,m=o.hand.filter(c=>(c.cost??-1)===v);if(m.length){const d0=m.reduce((a,b)=>value(o,p,b)<value(o,p,a)?b:a),dc=PICK(o,m,d0,{q:`Alt Cunningham: discard a card costing ${v} so your ${LGg(o.g[bi])} isn't stolen?`,lab:LC,none:'No'});if(dc){o.hand.splice(o.hand.indexOf(dc),1);o.trash.push(dc);LG(o,`Alt Cunningham: discards ${dc.n}, the Gig isn't stolen`);continue}}}
   const x=o.g.splice(bi,1)[0];p.g.push(x);got.push(x)}gigSet(p,o);return got}
+// Blocker given "this turn" (Goro Takemura) ends with the turn
+const offBlk=u=>{if(!u.tblk)return;u.f.blk=(u.f.blk||0)-u.tblk;u.tblk=0;if(u.f.blk<=0)delete u.f.blk};
+// a Unit held by "can't ready until your next turn" (Pacifica Netrunner, Memory Relapse) isn't readied by other effects either
+const canRdy=u=>!u.frz&&!u.nrd;
+// "ready N Eddies": only spent ones can ready, so the money can't pass what you have on the table
+function rdyEd(p,X,n){const sp=p.edc?p.edc.filter(e=>e.sp).length:p.ed,mx=p.ed+p.L.filter(l=>!l.spent&&!l.gone&&(!l.up||l.c.sell!==false)).length;const d=Math.max(0,Math.min(n,sp,mx-X.money));X.money+=d;return d}
+// a free Call from a card effect: you choose the Legend's Call effect like on a normal Call
+function freeCall(p,o,l){const opts=cfxOpts(p,o,l);doCall(p,o,l,0,p.human&&PQ&&opts.length?PICK(p,opts,opts[0],{q:`${l.c.n}: choose the Call effect`,lab:x=>x.txt}):undefined)}
 const nsOf=(p,u,ap)=>ap<=0?0:1+Math.floor(ap/10);
 function gUp(p,n){if(!p.g.length)return 0;const x0=p.g.reduce((a,b)=>(b.s-b.v)>(a.s-a.v)?b:a),c=p.g.filter(x=>x.v<x.s);const x=PICK(p,c,x0,{q:`Raise which of your Gigs (up to ${n})?`,lab:LGg})||x0;const d=Math.min(n,x.s-x.v);x.v+=d;return d}
 // "Decrease a Gig" (Trust No One, Dying Night, Wakako Okada) can be any Gig: on your own turn you pick yours or the rival's; the bot keeps lowering the rival's best one
@@ -1650,7 +1658,7 @@ function owkDis(p,o,t){const m=p.hand.filter(c=>(c.cost??0)>=(t.c?.cost??0));if(
 function brchT(p,o,u){if(!u||u.spent||u.lag||!u.f.brch)return [];const v=eff(u);return o.g.filter(x=>x.v===v)}
 function breach(p,o,u){const m=brchT(p,o,u);if(!m.length)return false;if(!p.sim&&(u.lag||u.spent))RK(p,`${cn(u)} used a Spend ability with Lag or while spent`);u.spent=true;onSpent(p,o,u);const x=PICK(p,m,m[0],{q:'Breach: steal which Gig?',lab:LGg})||m[0];
   if(o.field.some(z=>z.f.amd)){const hm=o.hand.filter(c=>(c.cost??-1)===x.v);if(hm.length){const d0=hm.reduce((a,b)=>value(o,p,b)<value(o,p,a)?b:a),dc=PICK(o,hm,d0,{q:`Alt Cunningham: discard a card costing ${x.v} so your ${LGg(x)} isn't stolen?`,lab:LC,none:'No'});if(dc){o.hand.splice(o.hand.indexOf(dc),1);o.trash.push(dc);LG(o,`Alt Cunningham: discards ${dc.n}, the Gig isn't stolen`);LG(p,`${cn(u)} Breaches, but the Gig isn't stolen`);return true}}}
-  o.g.splice(o.g.indexOf(x),1);p.g.push(x);gigSet(p,o);u.stole=1;if(u.cpsy)u.cpsyH=1;mrec(o);LG(p,`${cn(u)} Breaches and steals a ${LGg(x)}`);
+  o.g.splice(o.g.indexOf(x),1);p.g.push(x);gigSet(p,o);LG(p,`${cn(u)} Breaches and steals a ${LGg(x)}`);stolen(p,o,u,eff(u),[x],p.X);
   const c=discardLow(o,p);if(c&&p.g.some(y=>y.v===(c.cost??-1)))discardLow(o,p);return true}
 // Goro Takemura (Vengeful Bodyguard): when a friendly Unit uses Blocker, you may discard 1 to draw 1
 function gvbBlk(q,o){if(!q.hand.length||!q.L.some(l=>l.up&&!l.gone&&l.f&&l.f.gvb))return;let c=null;if(q.human){if(!PQ)return;c=PICK(q,q.hand.slice(),null,{q:'Goro Takemura: discard 1 to draw 1?',lab:LC,none:'No'})}else{const c0=q.hand.reduce((a,b)=>value(q,o||NOP,b)<value(q,o||NOP,a)?b:a);if(value(q,o||NOP,c0)<1.5)c=c0}if(!c)return;q.hand.splice(q.hand.indexOf(c),1);q.trash.push(c);LG(q,`Goro Takemura: discards ${c.n}, draws 1`);draw(q,1)}
@@ -1705,10 +1713,10 @@ function kill(p,u,o){const oo=o||NOP;
   if(u.f.sasha&&oo.hand&&oo.hand.length)discardLow(oo,p);
   if(u.f.atke){const n=p.g.filter(x=>x.v%2).length;if(n){draw(p,n);LG(p,`${cn(u)}: draw ${n}`)}}
   if(hasT(u.c,/arasaka/i))for(const q of [p,oo])if(q.field&&!q.ysdT&&q.field.some(x=>x.f.ysd)){q.ysdT=1;draw(q,1);LG(q,'Yorinobu Arasaka draws 1')}
-  if(u.f.scr){const cs=p.trash.filter(c=>c.type==='Unit'&&c!==u.c).sort((a,b)=>(b.pow??0)-(a.pow??0)),x=PICK(p,cs,cs[0],{q:'Return which Unit from your trash to your hand?',lab:LC});if(x){p.trash.splice(p.trash.lastIndexOf(x),1);p.hand.push(x);LG(p,`${cn(u)} returns ${x.n} to the hand`)}}
+  if(u.f.scr){const me=p.trash.lastIndexOf(u.c),cs=p.trash.filter((c,i)=>c.type==='Unit'&&i!==me).sort((a,b)=>(b.pow??0)-(a.pow??0)),x=PICK(p,cs,cs[0],{q:'Return which Unit from your trash to your hand?',lab:LC});if(x){p.trash.splice(p.trash.lastIndexOf(x),1);p.hand.push(x);LG(p,`${cn(u)} returns ${x.n} to the hand`)}}
   if(u.f.dolc&&Math.abs(SC(p)-SC(oo))>=10){draw(p,2);LG(p,`${cn(u)}: Street Cred differs by 10+, draw 2`)}
   if((u.gear||0)>0&&legUp(p,'fgear')&&p.lib.length){const top=p.lib.slice(-2).reverse(),x=PICK(p,top,top.slice().sort((a,b)=>value(p,oo,a)-value(p,oo,b))[0],{q:'River Ward: trash which of your top 2 cards?',lab:LC});if(x){p.lib.splice(p.lib.lastIndexOf(x),1);p.trash.push(x);LG(p,'River Ward trashes a card from the top of the deck')}}
-  if(u.f.tbg){const d=p.L.filter(l=>!l.up&&!l.gone);d.forEach(l=>l.seen=1);if(d.length)LG(p,`T-Bug: ${p.human?'you look at '+d.map(l=>l.c.n).join(', '):'looks at the face-down Legends'}`);if(d.length&&!p.callT){const l=PICK(p,d,lgPk(p,oo,d),{q:'T-Bug: Call which Legend for free?',lab:l=>l.c.n,none:"Don't Call"});if(l)doCall(p,oo,l)}}
+  if(u.f.tbg){const d=p.L.filter(l=>!l.up&&!l.gone);d.forEach(l=>l.seen=1);if(d.length)LG(p,`T-Bug: ${p.human?'you look at '+d.map(l=>l.c.n).join(', '):'looks at the face-down Legends'}`);if(d.length&&!p.callT){const l=PICK(p,d,lgPk(p,oo,d),{q:'T-Bug: Call which Legend for free?',lab:l=>l.c.n,none:"Don't Call"});if(l)freeCall(p,oo,l)}}
   if((u.gl||[]).some(g=>fx(g).relic))relicTrig(p,oo,u);
   return true}
 // bottom-deck a Unit: it goes under its owner's deck with its Gear (a Legend that went Solo is removed from the game instead)
@@ -1758,7 +1766,7 @@ function callStep(p,o,r,X,W){
 }
 function turn(p,o,r,firstTurn){o.rcT=0;p.opp=o;o.opp=p;
   if(p.Wb){const g=guessArch(o);if(g&&g!==p.archG&&!p.sim)LG(p,`Reads the rival as ${ARCHN[g]}, from what's on the table`);p.archG=g;p.W=g&&p.Wb.M&&p.Wb.M[g]?{...p.Wb,...p.Wb.M[g]}:p.Wb;if(p.W.rd){const md=o.gigs>=p.gigs+2||o.gigs>=5&&boardT(o)>boardT(p)?'def':p.gigs>=o.gigs+2?'race':'';if(md!==p.mode&&!p.sim&&md)LG(p,md==='def'?'Switches to defence: you are ahead on Gigs':'Switches to racing: it is ahead on Gigs');p.mode=md;if(md==='def'&&p.W.rd!==3)p.W=p.W.rd===4?{...p.W,blkHold:1}:p.W.rd===5?{...p.W,risk:Math.max(p.W.risk,2)}:{...p.W,blkHold:1,risk:Math.max(p.W.risk,4)};else if(md==='race'&&p.W.rd!==2)p.W={...p.W,risk:0,blkHold:0}}if(p.Wb.sty)p.W={...p.W,...p.Wb.sty}}
-  p.field.forEach(u=>{if(!u.frz)u.spent=false;u.frz=false;u.lag=false;u.ent=0;u.pump=0;u.won=false;u.natNow=u.nat;u.nat=false;u.gigNo=0;u.unitNo=0;u.rdyA=0;u.atkd=0;u.ritaT=0;u.stole=0;u.stT=0;u.rqT=0;if(u.tblk){u.tblk=0;u.f.blk=(u.f.blk||1)-1;if(u.f.blk<=0)delete u.f.blk}});p.pdUsed=0;p.pdOn=0;p.L.forEach(l=>{l.rdyA=0});p.aerpT=0;p.callT=0;o.callT=0;p.nocS=0;p.progP=0;p.left=0;p.cfT=0;p.wbT=0;p.stT=0;p.cyb=0;p.ysdT=0;o.ysdT=0;p.ndisc=0;p.tn=(p.tn||0)+1;o.field.forEach(u=>{u.debuff=0;u.inv=0;u.dx=0;u.ritaT=0});p.field.forEach(u=>{u.inv=0;u.dx=0});p.L.forEach((l,i)=>l.spent=firstTurn&&i<2);
+  p.field.forEach(u=>{if(!u.frz)u.spent=false;u.frz0=u.frz;u.frz=false;u.lag=false;u.ent=0;u.pump=0;u.won=false;u.natNow=u.nat;u.nat=false;u.gigNo=0;u.unitNo=0;u.rdyA=0;u.atkd=0;u.ritaT=0;u.stole=0;u.stT=0;u.rqT=0;offBlk(u);u.nrd=u.frz0;u.frz0=false});p.pdUsed=0;p.pdOn=0;p.L.forEach(l=>{l.rdyA=0});p.aerpT=0;p.callT=0;o.callT=0;p.nocS=0;p.progP=0;p.left=0;p.cfT=0;p.wbT=0;p.stT=0;p.cyb=0;p.ysdT=0;o.ysdT=0;p.ndisc=0;p.tn=(p.tn||0)+1;o.field.forEach(u=>{u.debuff=0;u.inv=0;u.dx=0;u.ritaT=0;u.nrd=0;u.won=false});p.field.forEach(u=>{u.inv=0;u.dx=0});p.L.forEach((l,i)=>l.spent=firstTurn&&i<2);
   if(!p.lib.length){LG(p,'Has no cards left to draw');return 'lose'}draw(p,1);
   if(p.fixer.length){const opts=p.fixer.filter(x=>x!==20);const d=opts.length?(p.W.dieOrd===0?Math.min(...opts):p.W.dieOrd===1?Math.max(...opts):opts[r()*opts.length|0]):20;p.fixer.splice(p.fixer.indexOf(d),1);gainGig(p,d,r);LG(p,`Draws a card and rolls a d${d} Gig: ${p.g[p.g.length-1].v}`);kerryRoll(p,r,1)}else LG(p,'Draws a card')
   hanStart(p);
@@ -1778,7 +1786,7 @@ function turn(p,o,r,firstTurn){o.rcT=0;p.opp=o;o.opp=p;
   if(p.W.post){const n0=p.field.length;mainPhase(p,o,r,X);if(p.field.length>n0||p.field.some(u=>!u.lag&&!u.spent&&u.ent))attackPhase(p,o,X)}
   if(pncAct(p,o,X))attackPhase(p,o,X);
   endPhase(p,o,X);if(p.dout){LG(p,'Had to draw from an empty deck');return 'lose'}
-  if(DBG&&!p.sim){DBG.turns++;if(X.money<0)DBG.money++;if(X.paidCalls>1)DBG.calls++;if(p.ed-ed0>1+(p.trash.filter(c=>fx(c).bb).length-bb0))DBG.sell++;
+  if(DBG&&!p.sim&&!p.pxSplit){DBG.turns++;if(X.money<0)DBG.money++;if(X.paidCalls>1)DBG.calls++;if(p.ed-ed0>1+(p.trash.filter(c=>fx(c).bb).length-bb0))DBG.sell++;
     if(p.g.length+o.g.length+p.fixer.length+o.fixer.length!==12||p.gigs!==p.g.length||o.gigs!==o.g.length)DBG.gigs++;for(const q of [p,o])for(const u of q.field){if(u.leg&&!q.L.some(l=>l.c===u.c&&l.gone))RK(q,`${cn(u)} is on the Field as a Legend that never Went Solo`);if(!u.leg&&u.gear!==(u.gl||[]).length)RK(q,`${cn(u)} has a wrong Gear count`)}if(p.g.some(x=>x.v<1||x.v>x.s)||o.g.some(x=>x.v<1||x.v>x.s))DBG.dice++;
     if(p.L.filter(l=>l.gone).length>3)DBG.solo++}
 }
@@ -1787,7 +1795,7 @@ function pncAct(p,o,X,pick){const l=p.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.pnc
   const to=pick?pick.to:p.field.filter(u=>u.spent&&!u.lag&&!u.f.noatk&&!(u.gear||0)).sort((a,b)=>b.p-a.p)[0];if(!to||(to.gear||0))return false;
   const g=pick?pick.g:l.gl.reduce((a,b)=>(b.pow??1)>(a.pow??1)?b:a);if(!g||!l.gl.includes(g))return false;
   if(!pick&&atkPow(p,to)+Math.max(0,g.pow??1)<3)return false;
-  X.money-=3;l.spent=true;legSpent(p,o);l.gl.splice(l.gl.indexOf(g),1);to.p+=Math.max(0,g.pow??1);to.gear=(to.gear||0)+1;(to.gl||(to.gl=[])).push(g);const gf=fx(g);for(const k in gf)to.f[k]=(to.f[k]||0)+gf[k];to.spent=false;LG(p,`Panam Palmer moves ${g.n} to ${cn(to)} and readies it`);return true}
+  X.money-=3;l.spent=true;legSpent(p,o);l.gl.splice(l.gl.indexOf(g),1);to.p+=Math.max(0,g.pow??1);to.gear=(to.gear||0)+1;(to.gl||(to.gl=[])).push(g);const gf=fx(g);for(const k in gf)to.f[k]=(to.f[k]||0)+gf[k];if(canRdy(to))to.spent=false;LG(p,`Panam Palmer moves ${g.n} to ${cn(to)} and readies it`);return true}
 const pdA=p=>p.human&&!p.sim?(p.pdOn&&!p.pdUsed&&p.g.some(x=>x.v===1)?1:0):legUp(p,'pdisc')&&!p.pdUsed&&p.g.some(x=>x.v===1)&&p.L.some(l=>l.up&&!l.gone&&l.f.pdisc&&!l.spent)?1:0;
 const pdS=p=>p.human&&!p.sim?0:pdA(p);
 const pCost=(p,c,o)=>{const f=fx(c);if(f.noc&&!p.fixer.length)return 1;const d=(c.type==='Program'?pdA(p)*p.g.filter(x=>x.v===1).length:0)+(f.c8?n8(p):0)+(f.cL?p.L.filter(l=>l.up&&!l.gone).length:0)+(f.cUT?p.trash.filter(x=>x.type==='Unit').length:0)+(f.cRU&&o?o.field.length:0)+(c.type==='Gear'&&!p.cyb&&p.field.some(u=>u.f.vvd)&&hasT(c,/cyberware/i)?3:0);const b=f.rev&&o&&o.gigs>=p.gigs+2?Math.min(3,c.cost??0):c.cost??0;return d?Math.max(Math.min(1,b),b-d):b};
@@ -1806,7 +1814,7 @@ function options(p,o,X){const W=p.W,out=[];const resv=resvAmt(p,o);
   return out.sort((a,b)=>b.s-a.s)}
 function doPlay(p,o,x,X,r){
   if(!p.sim){if(x.solo){if(!x.solo.up||x.solo.gone)RK(p,`${x.solo.c.n} Went Solo while not face-up`);else if(soloCost(p,o,x.solo)>X.money)RK(p,`${x.solo.c.n} Went Solo without enough Eddies`)}else{const c=x.c,k=pCost(p,c,o)+(c.type==='Program'&&pdS(p)?1:0);if(k>X.money)RK(p,`${c.n} was played without enough Eddies (${k} needed, ${X.money} ready)`);if(!p.hand.includes(c))RK(p,`${c.n} was played from outside the hand`)}}
-  if(x.solo){const l=x.solo;X.money-=soloCost(p,o,l);l.gone=true;const u={c:l.c,p:l.c.pow,lag:false,spent:false,f:{...l.f},gear:0,gl:[],ent:1,leg:1,rdyA:l.rdyA===1?1:0};for(const g of (l.gl||[])){u.p+=Math.max(0,g.pow??1);u.gear++;u.gl.push(g);const gf=fx(g);for(const k in gf)u.f[k]=(u.f[k]||0)+gf[k]}l.gl=[];p.field.push(u);LG(p,`Goes Solo with ${l.c.n}`);if(l.f.skill&&o.field.length){const t0=o.field.reduce((a,b)=>threat(b)>threat(a)?b:a),t=PICK(p,o.field,t0,{q:'Defeat which rival Unit?',lab:LU})||t0;kill(o,t,p)}return}
+  if(x.solo){const l=x.solo;X.money-=soloCost(p,o,l);if(p.nocS)p.nocS--;l.gone=true;const u={c:l.c,p:l.c.pow,lag:false,spent:false,f:{...l.f},gear:0,gl:[],ent:1,leg:1,rdyA:l.rdyA===1?1:0};for(const g of (l.gl||[])){u.p+=Math.max(0,g.pow??1);u.gear++;u.gl.push(g);const gf=fx(g);for(const k in gf)u.f[k]=(u.f[k]||0)+gf[k]}l.gl=[];p.field.push(u);LG(p,`Goes Solo with ${l.c.n}`);if(l.f.skill&&o.field.length){const t0=o.field.reduce((a,b)=>threat(b)>threat(a)?b:a),t=PICK(p,o.field,t0,{q:'Defeat which rival Unit?',lab:LU})||t0;kill(o,t,p)}return}
   const best=x.c;X.money-=pCost(p,best,o);if(best.type==='Program')p.progP=1;if(best.type==='Program'&&pdA(p)){p.pdUsed=1;X.money-=spendLeg(p,'pdisc')}p.hand.splice(p.hand.indexOf(best),1);LG(p,`Plays ${best.n}${best.type==='Unit'?` (power ${best.pow??0})`:''}`);if(best.type==='Gear'&&hasT(best,/cyberware/i))p.cyb=1;play(p,o,best,r);
   if(best.type==='Unit'&&!p.human){const u=p.field[p.field.length-1],l=p.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.jrr);if(u&&u.lag&&l&&X.money>=jrrC(p)+1&&o.field.some(x=>x.spent&&eff(x)<atkPow(p,u)+(hasT(u.c,/rocker/i)?2:0)&&threat(x)>=3)){X.money-=jrrC(p)+1;l.spent=true;legSpent(p);jrrGo(p,u)}}
   if(!p.jpo&&legUp(p,'jpo')&&best.type!=='Program'&&best.col.includes('Blue')){p.jpo=1;jpoLow(p)}}
@@ -1851,29 +1859,32 @@ function attackPhase(p,o,X){
 /* Live rule checker: every real move (not look-ahead copies) is checked against the rules as it happens, in training,
    bot-vs-bot tests and your Play games. A problem is counted (training throws out a change that causes one) and,
    in a game you watch or play, written in the game log as "Rule check: ...". */
-let RKLOG=[];const rkPlay=()=>{try{return +localStorage.getItem('dcRkPlay')||0}catch(e){return 0}};function RK(p,txt){if(!p||p.sim)return;if(DBG)DBG.rk=(DBG.rk||0)+1;if(RKLOG.length<200)RKLOG.push(txt);LG(p,'Rule check: '+txt)}
+let RKLOG=[];const RKP=p=>!!(p&&(p.human||p.pxSplit));function RK(p,txt){if(!p||p.sim)return;if(RKP(p)){if(RKLOG.length<200)RKLOG.push(txt)}else if(DBG)DBG.rk=(DBG.rk||0)+1;LG(p,'Rule check: '+txt)}
 function rkAtk(p,o,u,t){const n=cn(u);if(!p.field.includes(u))RK(p,`${n} attacked from outside the Field`);if(u.spent)RK(p,`${n} attacked while spent`);if(u.lag)RK(p,`${n} attacked with Lag`);if(u.f.noatk)RK(p,`${n} can't attack but did`);if(u.natNow)RK(p,`${n} attacked under Chrome Reverie`);if(u.f.vb&&!p.progP)RK(p,`${n} attacked without a Program played this turn`);if(u.ent&&o.field.some(x=>x.f.mst))RK(p,`${n} attacked the turn it was played (MaxTac Suppression Team)`);
   if(t==='gig'){if(!o.gigs)RK(p,`${n} attacked an empty Gig area`);if(u.f.onlyU||u.gigNo)RK(p,`${n} attacked a Gig area it may not attack`)}else{if(!o.field.includes(t))RK(p,`${n} attacked a Unit that isn't on the Field`);else if(!t.spent&&!canHit(p,o,u,t))RK(p,`${n} attacked a ready Unit (${cn(t)})`);if(u.unitNo&&u.ent)RK(p,`${n} attacked a Unit it may not attack this turn`)}}
 function doAtk(p,o,u,ap,t,X){if(!p.sim)rkAtk(p,o,u,t);doAtk0(p,o,u,ap,t,X);u.atkd=1;if(u.rdyA)u.rdyA=2}
 function doAtk0(p,o,u,ap,t,X){const unb=u.f.mt0&&SC(p)<SC(o);
   if(t!=='gig'){u.spent=true;atkTrig(p,o,u,ap,X);onSpent(p,o,u);rxCall(o,p);const bU=!unb&&o.W.blkU&&o.field.filter(x=>!x.spent&&x.f.blk&&x!==t&&eff(x)>atkPow(p,u)).sort((a,b2)=>a.p-b2.p)[0];if(bU){bU.spent=true;fight(p,o,u,bU,qpBot(o,p,u,bU,atkPow(p,u)),true);return}if(!o.field.includes(t))return;qpBot(o,p,u,t,atkPow(p,u));fight(p,o,u,t,atkPow(p,u));return}
   u.spent=true;atkTrig(p,o,u,ap,X);if(u.f.sasha)ap=atkPow(p,u);onSpent(p,o,u);rxCall(o,p);
+  const wants=b=>o.W.lkA&&EVW&&!o.sim?blkLook(p,o,u,ap,b,X):(eff(b)>=ap||o.gigs<=o.W.defT||ap>=10);let gv=0; // a Blocker is only used (or paid for) when the block is worth it
   let b=unb?null:o.field.filter(x=>!x.spent&&x.f.blk).sort((a,b2)=>b2.p-a.p)[0];
   // Goro Takemura (Vengeful Bodyguard): Quick 1, Spend: a cost 4 or less Unit gets Blocker
-  if(!b&&!unb&&!o.human){const gl=o.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.gvb),c=gl&&o.field.filter(x=>!x.spent&&!x.lag&&(x.c?.cost??9)<=4&&(eff(x)>=ap||o.gigs<=2)).sort((a,b2)=>eff(b2)-eff(a))[0];if(c&&qPay(o,2)){gl.spent=true;legSpent(o);LG(o,`Goro Takemura gives ${cn(c)} Blocker`);if(pairs(o)){c.dx=(c.dx||0)+1}b=c}}
-  if(b&&(o.W.lkA&&EVW&&!o.sim?blkLook(p,o,u,ap,b,X):(eff(b)>=ap||o.gigs<=o.W.defT||ap>=10))){b.spent=true;gvbBlk(o,p);fight(p,o,u,b,qpBot(o,p,u,b,ap),true);return}
+  if(!b&&!unb&&!o.human){const gl=o.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.gvb),c=gl&&o.field.filter(x=>!x.spent&&(x.c?.cost??9)<=4&&(eff(x)>=ap||o.gigs<=2)).sort((a,b2)=>eff(b2)-eff(a))[0];if(c&&wants(c)&&qPay(o,2)){gl.spent=true;legSpent(o);LG(o,`Goro Takemura gives ${cn(c)} Blocker`);c.f.blk=(c.f.blk||0)+1;c.tblk=(c.tblk||0)+1;if(pairs(o))c.dx=(c.dx||0)+1;b=c;gv=1}}
+  if(b&&(gv||wants(b))){b.spent=true;fight(p,o,u,b,qpBot(o,p,u,b,ap),true);return}
   ap=qpBot(o,p,u,null,ap);let ns=nsOf(p,u,ap);
   const rx=react(o,p,ns,u);if(rx<0){LG(p,`${cn(u)} attacks, but the steal is stopped`);return}ns-=rx;
   if(ns>0)stealHit(p,o,u,ap,ns,X);else if(nsOf(p,u,ap)<=0)LG(p,`${cn(u)} attacks with 0 power and steals no Gig`);else LG(p,`${cn(u)} attacks, but the steal is stopped`)}
 function stealHit(p,o,u,ap,ns,X){const got=stealGigs(p,o,ns,u,ap);if(!got.length){LG(p,ns<=0?`${cn(u)} attacks with 0 power and steals no Gig`:`${cn(u)} attacks, but there's no Gig it can steal`);return got}
-  LG(p,`${cn(u)} (power ${ap}) steals ${got.length} Gig${got.length>1?'s':''}`);u.stole=1;if(u.cpsy)u.cpsyH=1;
+  LG(p,`${cn(u)} (power ${ap}) steals ${got.length} Gig${got.length>1?'s':''}`);return stolen(p,o,u,ap,got,X)}
+// what happens when a Unit steals Gigs, however it did it: an attack, Breach or Appetite for Destruction
+function stolen(p,o,u,ap,got,X){u.stole=1;if(u.cpsy)u.cpsyH=1;
   if(u.f.st&&!u.stT&&got.length){u.stT=1;const vs=new Set(p.g.map(x=>x.v)),ok=x=>!vs.has(x.v)&&!(o.cfT&&x.v>ap)&&!(u.leg&&o.wbT&&x.v<ap),c=o.g.filter(ok);if(c.length){const y=PICK(p,c,c.reduce((a,b)=>b.v>a.v?b:a),{q:'Gorilla Arms: steal which Gig (a value you don\'t have)?',lab:LGg});o.g.splice(o.g.indexOf(y),1);p.g.push(y);got.push(y);gigSet(p,o);LG(p,`Gorilla Arms steals another Gig`)}}
   for(const g6 of got.filter(x=>x.s===6))for(const x of p.field.filter(x=>x.f.ssr)){gUp(p,6);LG(p,'6th Street Recruits raises a Gig')}
   if(u.f.vrb)for(const x of got){const d=Math.min(5,x.s-x.v);if(d>0){x.v+=d;LG(p,`${cn(u)} raises it by ${d}`)}}
   if(u.f.mgo&&(u.gear||0)>0)discardLow(o,p);
-  if(u.f.wrm)for(const x of got){const c=p.field.filter(y=>y!==u&&y.spent&&!y.frz&&eff(y)===x.v),w=PICK(p,c,c[0],{q:`Ready which Unit with power ${x.v}?`,lab:LU});if(w){w.spent=false;LG(p,`${cn(w)} readies`)}}
-  if(X&&p.L.some(l=>l.up&&!l.gone&&l.f.evb)&&hasT(u.c,/corpo|ganger/i)){X.money++;LG(p,'Evelyn Parker readies an Eddie')}
-  for(const y of p.field)if(X&&y!==u&&y.f.rqa&&!y.rqT&&got.some(x=>x.v<ap)){y.rqT=1;X.money+=2;LG(p,'Rogue Amendiares readies 2 Eddies')}
+  if(u.f.wrm)for(const x of got){const c=p.field.filter(y=>y!==u&&y.spent&&canRdy(y)&&eff(y)===x.v),w=PICK(p,c,c[0],{q:`Ready which Unit with power ${x.v}?`,lab:LU});if(w){w.spent=false;LG(p,`${cn(w)} readies`)}}
+  if(X&&p.L.some(l=>l.up&&!l.gone&&l.f.evb)&&hasT(u.c,/corpo|ganger/i)){if(rdyEd(p,X,1))LG(p,'Evelyn Parker readies an Eddie')}
+  for(const y of p.field)if(X&&y!==u&&y.f.rqa&&!y.rqT&&got.some(x=>x.v<ap)){y.rqT=1;const n=rdyEd(p,X,2);if(n)LG(p,`Rogue Amendiares readies ${n} Eddie${n>1?'s':''}`)}
   if(u.leg&&(legUp(p,'rgs')||p.field.some(y=>y.f.rgs)))for(const x of got){if(x.v%2===0){draw(p,1);LG(p,'Rogue: even Gig, draw 1')}else{discardLow(o,p);LG(p,'Rogue: odd Gig, the rival discards 1')}}
   return got}
 // the defender's choice to block, judged the same fair way: the attacker's hand is made up, never peeked at
@@ -1901,7 +1912,7 @@ function atkTrig(p,o,u,ap,X){if(u.f.ad)draw(p,u.f.ad);if(u.f.ess&&SC(p)>SC(o))di
   if(u.f.kir){const d=p.L.filter(l=>!l.up&&!l.gone&&!l.seen);if(d.length){const l=PICK(p,d,d[0],{q:'Kiroshi Optics: look at which of your face-down Legends?',lab:l=>'Face-down Legend '+(p.L.indexOf(l)+1)});l.seen=1;LG(p,p.human?`Kiroshi Optics: you look at face-down Legend ${p.L.indexOf(l)+1}: ${l.c.n}`:'Kiroshi Optics: looks at a face-down Legend')}}
   if(u.f.gupA)gAdj(p,o,1);if(u.f.dn)gLowAny(p,o,2);
   if(u.f.plc&&!p.human){const pr=p.hand.filter(c=>c.type==='Program').sort((a,b)=>value(p,o,a)-value(p,o,b))[0];const tt=o.field.slice().sort((a,b)=>threat(b)-threat(a))[0];if(pr&&tt&&threat(tt)>=4){p.hand.splice(p.hand.indexOf(pr),1);p.trash.push(pr);LG(p,`${cn(u)} discards ${pr.n} to bottom-deck ${cn(tt)}`);bottomDeck(o,tt)}}
-  if(u.f.pepe&&pairs(p)){let n=2;for(const l of p.L)if(n&&l.spent&&!l.gone&&l.c.tags&&l.c.tags.includes('Merc')){l.spent=false;X.money++;n--;LG(p,`${cn(u)} readies ${l.c.n}`)}}
+  if(u.f.pepe&&pairs(p)){let n=2;for(const l of p.L)if(n&&l.up&&l.spent&&!l.gone&&l.c.tags&&l.c.tags.includes('Merc')){l.spent=false;X.money++;n--;LG(p,`${cn(u)} readies ${l.c.n}`)}}
   }
 function endPhase(p,o,X){const bot=!p.human,res=resvAmt(p,o);
   // Spend abilities of face-up Legends, with money that would go unused
@@ -1919,14 +1930,14 @@ function endPhase(p,o,X){const bot=!p.human,res=resvAmt(p,o);
   for(const u of p.field.slice()){if(u.f.vrb&&n8(p)>=2){draw(p,1);LG(p,`${cn(u)}: draw 1`)}
     if(u.f.mis&&p.lib.length){const cnt={};for(const c of p.lib)cnt[c.type]=(cnt[c.type]||0)+1;const g=p.human&&p.misG?p.misG:Object.keys(cnt).reduce((a,b)=>cnt[b]>cnt[a]?b:a);const top=p.lib[p.lib.length-1];if(top.type===g){p.hand.push(p.lib.pop());p.xRl=(p.xRl||0)+1;LG(p,`${cn(u)} guesses ${g}: right, takes the card and readies an Eddie`)}else{p.trash.push(p.lib.pop());LG(p,`${cn(u)} guesses ${g}: wrong (${top.type}), the card is trashed`)}}
     if(u.f.mkr){p.field.splice(p.field.indexOf(u),1);if(u.gl)p.trash.push(...u.gl);p.hand.push(u.c);LG(p,`${cn(u)} returns to the hand`)}}
-  for(const u of p.field){if(u.f.rdy)u.spent=false;if(u.f.rdyL&&SC(p)<SC(o))u.spent=false}
-  if(p.field.some(u=>u.f.r3)){let n=3;for(const u of p.field.slice().sort((a,b)=>threat(b)-threat(a)))if(u.spent&&n){u.spent=false;n--}}
+  let rl=0;for(const u of p.field){if(!canRdy(u))continue;if(u.f.rdy)u.spent=false;if(u.f.rdyL&&SC(p)<SC(o))u.spent=false}
+  if(p.field.some(u=>u.f.r3)){let n=3;for(const u of p.field.slice().sort((a,b)=>threat(b)-threat(a)))if(u.spent&&n&&canRdy(u)){u.spent=false;n--}}
   for(const q of [p,o])for(const x of q.field.slice()){if(x.cpsy&&x.cpsyH){x.cpsy=0;x.cpsyH=0;LG(q,`Cyberpsychosis: ${cn(x)} fought or stole this turn`);kill(q,x,q===p?o:p)}else{x.cpsy=0;x.cpsyH=0}}
-  if(legUp(p,'pnc')){const eq=[...p.field.filter(u=>(u.gear||0)>0),...p.L.filter(l=>l.up&&!l.gone&&(l.gl||[]).length)];if(eq.length>=5){eq.forEach(x=>x.spent=false);LG(p,`Panam Palmer: ${eq.length} equipped Units and Legends ready`)}}
+  if(legUp(p,'pnc')){const eq=[...p.field.filter(u=>(u.gear||0)>0),...p.L.filter(l=>l.up&&!l.gone&&(l.gl||[]).length)];if(eq.length>=5){eq.forEach(x=>{if(x.spent&&canRdy(x)){x.spent=false;if(p.L.includes(x))rl++}});LG(p,`Panam Palmer: ${eq.length} equipped Units and Legends ready`)}}
   for(const u of p.field)if(u.f.dn&&/^V\b/.test(u.c?.n||'')){p.xRl=(p.xRl||0)+2;LG(p,`Dying Night: ${cn(u)} readies 2 Eddies`)}
-  let rl=0;for(const l of p.L)if(l.spent&&!l.gone&&(l.gl||[]).some(g=>fx(g).rdy)){l.spent=false;rl++;LG(p,`Sandevistan readies ${l.c.n}`)}
+  for(const l of p.L)if(l.spent&&!l.gone&&(l.gl||[]).some(g=>fx(g).rdy)){l.spent=false;rl++;LG(p,`Sandevistan readies ${l.c.n}`)}
   for(const u of p.field)if(u.f.mtsq&&u.spent){const l=p.L.find(l=>l.up&&!l.gone&&l.spent);if(l){l.spent=false;rl++}}
-  o.field.forEach(u=>{u.debuff=0;u.inv=0;u.dx=0;u.fpw=0});p.field.forEach(u=>{u.inv=0;u.dx=0;u.fpw=0});p.so=0;p.afd=0;o.so=0;o.afd=0;p.left=Math.min(p.ed+p.L.filter(l=>!l.gone&&(!l.up||l.c.sell!==false)).length,Math.max(0,X.money)+rl+(p.xRl||0)+p.field.filter(u=>u.f.dcab&&u.stole).length);p.xRl=0;p.X=null}
+  o.field.forEach(u=>{u.debuff=0;u.inv=0;u.dx=0;u.fpw=0});p.field.forEach(u=>{u.inv=0;u.dx=0;u.fpw=0;u.lag=false;offBlk(u)});o.field.forEach(offBlk);p.so=0;p.afd=0;o.so=0;o.afd=0;p.left=Math.min(p.ed+p.L.filter(l=>!l.gone&&(!l.up||l.c.sell!==false)).length,Math.max(0,X.money)+rl+(p.xRl||0)+p.field.filter(u=>u.f.dcab&&u.stole).length);p.xRl=0;p.X=null}
 const REM=['k','kc','ks','klow','kless','kd20','sp','frz','reaper','tower','deb','nat','ubond','pk','pkc','psp','psppair','mb','plc','pwipe'];
 const REMC=new Map();const isRemoval=c=>{let v=REMC.get(c.k);if(v===undefined){const f=fx(c);v=REM.some(t=>f[t]);REMC.set(c.k,v)}return v};
 /* Look-ahead without cheating: the copy knows only what this player knows.
@@ -2004,13 +2015,15 @@ function lookFirst(p,o,X,op0){if(p.W.look>=3&&!p.W.noDP&&(X.dp=(X.dp||0)+1)<=(p.
 const rxWorth=(me,att,ns)=>!me.W.rxS||!att||ns>=2||att.gigs+ns>=5||me.gigs<=ns;
 function react(me,att,ns,u){if(!rxWorth(me,att,ns))return 0;const noc=me.hand.find(c=>fx(c).qnoc);if(noc&&!me.fixer.length&&me.left>=1){LG(me,`Reacts with ${noc.n}`);me.left--;me.hand.splice(me.hand.indexOf(noc),1);me.trash.push(noc);return -1}
   const tc=me.hand.find(c=>fx(c).qtc);if(tc&&me.left>=2){LG(me,`Reacts with ${tc.n}`);me.left-=2;me.hand.splice(me.hand.indexOf(tc),1);me.trash.push(tc);if(hasT(u&&u.c,/^(ai|drone|vehicle)$/i))draw(me,1);return 1}return 0}
-function fight(p,o,u,t,ap,blocked){if(DBG&&!p.sim&&!blocked&&!t.spent&&!u.rdyA&&!u.f.vg)DBG.phase=(DBG.phase||0)+1;const wasR=!u.spent;u.spent=true;if(wasR)onSpent(p,o,u);if(blocked){if(!p.sim&&!t.f.blk&&!(t.dx>0))RK(p,`${cn(t)} blocked without Blocker`);onSpent(o,p,t);if(t.f.llb){const d=gUp(o,3);if(d)LG(o,`${cn(t)} raises a Gig by ${d}`)}if(t.f.anb)discardLow(p,o);if(legUp(o,'gvb')&&o.hand.length){const c0=o.hand.reduce((a,b)=>value(o,p,b)<value(o,p,a)?b:a),c=PICK(o,o.hand.slice(),value(o,p,c0)<1.5?c0:null,{q:'Goro Takemura: discard 1 to draw 1?',lab:LC,none:'No'});if(c){o.hand.splice(o.hand.indexOf(c),1);o.trash.push(c);draw(o,1);LG(o,`Goro Takemura: discards ${c.n} and draws 1`)}}}if(u.cpsy)u.cpsyH=1;if(t.cpsy)t.cpsyH=1;const tp=eff(t);LG(p,blocked?`${cn(u)} (power ${ap}) attacks and is blocked by ${cn(t)} (power ${tp})`:`${cn(u)} (power ${ap}) fights ${cn(t)} (power ${tp})`);
+function fight(p,o,u,t,ap,blocked){if(DBG&&!p.sim&&!blocked&&!t.spent&&!u.rdyA&&!u.f.vg)DBG.phase=(DBG.phase||0)+1;const wasR=!u.spent;u.spent=true;if(wasR)onSpent(p,o,u);if(blocked){if(!p.sim&&!t.f.blk)RK(o,`${cn(t)} blocked without Blocker`);onSpent(o,p,t);if(t.f.llb){const d=gUp(o,3);if(d)LG(o,`${cn(t)} raises a Gig by ${d}`)}if(t.f.anb)discardLow(p,o);gvbBlk(o,p)}if(u.cpsy)u.cpsyH=1;if(t.cpsy)t.cpsyH=1;const tp=eff(t);LG(p,blocked?`${cn(u)} (power ${ap}) attacks and is blocked by ${cn(t)} (power ${tp})`:`${cn(u)} (power ${ap}) fights ${cn(t)} (power ${tp})`);
   const a=ap+(u.fpw||0)+(u.f.msl&&t.leg?2:0),d=tp+(t.fpw||0)+(t.f.msl&&u.leg?2:0);const A=Math.max(0,a),D=Math.max(0,d);let uL=A<=D,tL=D<=A;
   if(u.f.jc&&isCorpo(t)){uL=false;tL=true}else if(t.f.jc&&isCorpo(u)){tL=false;uL=true}
   const uw=!uL,tw=!tL;let kT=tL&&(A>0||uw),kU=uL&&(D>0||tw);
   if(uL&&!kT&&(u.f.mz||p.so)){kT=true;if(!u.f.mz)p.so=0}if(tL&&!kU&&(t.f.mz||o.so)){kU=true;if(!t.f.mz)o.so=0}
   if(kT&&t.inv){kT=false;LG(o,`${cn(t)} can't be defeated this turn`)}if(kU&&u.inv){kU=false;LG(p,`${cn(u)} can't be defeated this turn`)}if(kT&&roSave(o,t))kT=false;if(kU&&roSave(p,u))kU=false;if(kT)kill(o,t,p);if(kU)kill(p,u,o);
-  if(uw){if(u.f.wdraw)draw(p,u.f.wdraw);if(u.f.rw&&!u.won){u.won=true;u.spent=false}if(p.afd&&a-d>=3&&o.g.length){p.afd=0;stealGigs(p,o,1,u,a);LG(p,'Appetite for Destruction steals a Gig')}}}
+  if(uw){if(u.f.wdraw)draw(p,u.f.wdraw);if(u.f.rw&&!u.won){u.won=true;if(canRdy(u))u.spent=false}if(p.afd&&a-d>=3&&o.g.length){p.afd=0;const got=stealGigs(p,o,1,u,a);LG(p,'Appetite for Destruction steals a Gig');if(got.length)stolen(p,o,u,a,got,p.X)}}
+  // the Unit that was attacked (or blocked) can win the fight too (rule 9.17.1)
+  if(tw&&o.field.includes(t)){if(t.f.wdraw){draw(o,t.f.wdraw);LG(o,`${cn(t)} wins the fight: draw ${t.f.wdraw}`)}if(t.f.rw&&!t.won){t.won=true;if(canRdy(t)){t.spent=false;LG(o,`${cn(t)} wins the fight and readies`)}}}}
 // Gear equips to a friendly Unit or a face-up Legend (Viktor Vektor's free Gear only to another Unit)
 const eqLegs=p=>p.L.filter(l=>l.up&&!l.gone);
 function equip(p,g,o,ex){const zh=fx(g).zhuo,sc=u=>(u.f.noatk?-1:u.p)+(p.W.eqReady&&!u.lag&&!u.spent?p.W.eqReady*5:0)+(zh&&(u.gl||[]).length&&!u.lag&&!u.spent&&!u.atkd?4:0);const fl=p.field.filter(x=>x!==ex),ls=ex?[]:eqLegs(p);if(!fl.length&&!ls.length){p.trash.push(g);return}
@@ -2077,7 +2090,7 @@ function play(p,o,c,r){const f=fx(c);
     if(f.psppair){let n=pairs(p);let c=o.field.filter(x=>!x.spent).sort((a,b)=>threat(b)-threat(a));while(n&&c.length){const t=PICK(p,c,c[0],{q:'Spend which rival Unit?',lab:LU});t.spent=true;onSpent(o,p,t);c.splice(c.indexOf(t),1);n--}}
     if(f.psp){const c=o.field.filter(x=>!x.spent).sort((a,b)=>threat(b)-threat(a)),t=PICK(p,c,c[0],{q:'Spend which rival Unit?',lab:LU});if(t){t.spent=true;onSpent(o,p,t)}}
     if(f.pp){const c=p.field.filter(x=>x!==u),x=PICK(p,c,c.find(x=>!x.lag),{q:`Which Unit gets +${f.pp} power?`,lab:LU});if(x)x.pump=(x.pump||0)+f.pp}
-    if(f.pcall&&!p.callT&&p.L.some(l=>!l.up&&!l.gone)){const c=p.L.filter(l=>!l.up&&!l.gone),l=PICK(p,c,c[0],{q:'Call which face-down Legend?',lab:l=>'Face-down Legend '+(p.L.indexOf(l)+1)});doCall(p,o,l)}
+    if(f.pcall&&!p.callT&&p.L.some(l=>!l.up&&!l.gone)){const c=p.L.filter(l=>!l.up&&!l.gone),l=PICK(p,c,c[0],{q:'Call which face-down Legend?',lab:l=>'Face-down Legend '+(p.L.indexOf(l)+1),none:"Don't Call"});if(l)freeCall(p,o,l)}
     if(f.pfree){const c=[...p.hand,...p.trash].filter(x=>x.type==='Unit'&&(x.cost??9)<=f.pfree).sort((a,b)=>(b.pow??0)-(a.pow??0)),x=PICK(p,c,c[0],{q:`Play which Unit (cost ${f.pfree} or less) for free?`,lab:x=>x.n+(p.hand.includes(x)?' (hand)':' (trash)'),none:"Don't"});if(x){const src=p.hand.includes(x)?p.hand:p.trash;src.splice(src.indexOf(x),1);LG(p,`Plays ${x.n} for free`);play(p,o,x,r);const nu=p.field[p.field.length-1];if(nu&&nu.c===x&&nu.lag){nu.lag=false;nu.gigNo=1}}}
     if(f.vsr){const c=p.field.filter(x=>x!==u&&x.lag&&(x.c?.cost??9)<=f.vsr).sort((a,b)=>b.p-a.p),x=PICK(p,c,c[0],{q:'Which Unit gets Adrenaline?',lab:LU});if(x){x.lag=false;LG(p,`${cn(x)} gets Adrenaline`)}}
     if(f.nadia&&p.gigs<o.gigs){u.lag=false;u.gigNo=0;u.unitNo=1}
@@ -2101,11 +2114,11 @@ function play(p,o,c,r){const f=fx(c);
     if(f.bd0===2){o.field.forEach(u=>u.debuff=(u.debuff||0)+5);o.field.filter(u=>eff(u)<=0).forEach(u=>bottomDeck(o,u))}else{const th=o.field.slice().sort((x,y)=>threat(y)-threat(x)),t=PICK(p,o.field.slice(),th.find(u=>eff(u)>0&&eff(u)<=f.deb)||th[0],{q:'Which rival Unit gets -4 power?',lab:LU});if(t)t.debuff=(t.debuff||0)+f.deb;const z2=o.field.filter(u=>eff(u)<=0);if(z2.length)bottomDeck(o,pick(z2,'Bottom-deck which power 0 rival Unit?'))}return}if(z.length&&PICK(p,['bd','deb'],'bd',{q:`${c.n}: choose one`,lab:x=>x==='bd'?(f.bd0===2?`Bottom-deck all power 0 rival Units (${z.length})`:'Bottom-deck a power 0 rival Unit'):(f.bd0===2?'All rival Units get -5 power':`A rival Unit gets -${f.deb} power`)})==='bd'){if(f.bd0===2)z.forEach(u=>bottomDeck(o,u));else bottomDeck(o,pick(z,'Bottom-deck which power 0 rival Unit?'));return}}
   if(f.deb){const a=bestAtk(p);const c0=all.filter(u=>u.spent&&eff(u)>=a&&eff(u)-f.deb<a).sort((x,y)=>threat(y)-threat(x));const t=PICK(p,all.slice(),c0[0],{q:`Which rival Unit gets -${f.deb} power?`,lab:LU});if(t)t.debuff=(t.debuff||0)+f.deb}
   else if(f.ubond){const mc=p.field.filter(u=>!u.spent).sort((a,b)=>threat(a)-threat(b)),mine=PICK(p,mc,mc[0],{q:'Bottom-deck which of your ready Units?',lab:LU});const t=mine?pick(all.filter(u=>u.spent),'Bottom-deck which spent rival Unit?'):null;if(mine&&t){bottomDeck(p,mine);bottomDeck(o,t)}}
-  else if(f.noc){const sl=p.L.find(l=>l.up&&!l.gone&&l.f.solo&&l.c.cost!=null),thr=all.filter(u=>!u.f.noatk).sort((a,b)=>threat(b)-threat(a))[0],m=PICK(p,['d','nat','solo'],sl&&p.X&&p.X.money>=sl.c.cost-2?'solo':thr&&threat(thr)>=7?'nat':'d',{q:`${c.n}: choose one`,lab:x=>x==='d'?'Draw 2':x==='nat'?"A rival Unit can't attack until your next turn":'Your Legends Go Solo for 2 less this turn'});if(m==='d')draw(p,2);else if(m==='nat'){const t=pick(all.filter(u=>!u.f.noatk),"Which rival Unit can't attack?");if(t)t.nat=true}else{p.nocS=1;LG(p,'Go Solo costs 2 less this turn')}}
+  else if(f.noc){const sl=p.L.find(l=>l.up&&!l.gone&&l.f.solo&&l.c.cost!=null),thr=all.filter(u=>!u.f.noatk).sort((a,b)=>threat(b)-threat(a))[0],m=PICK(p,['d','nat','solo'],sl&&p.X&&p.X.money>=sl.c.cost-2?'solo':thr&&threat(thr)>=7?'nat':'d',{q:`${c.n}: choose one`,lab:x=>x==='d'?'Draw 2':x==='nat'?"A rival Unit can't attack until your next turn":'One of your Legends may Go Solo for 2 less this turn'});if(m==='d')draw(p,2);else if(m==='nat'){const t=pick(all.filter(u=>!u.f.noatk),"Which rival Unit can't attack?");if(t)t.nat=true}else{p.nocS=(p.nocS||0)+1;LG(p,'One Legend can Go Solo for 2 less this turn')}}
   else if(f.nat){const t=pick(all.filter(u=>!u.f.noatk),"Which rival Unit can't attack?");if(t)t.nat=true;if(p.g.some(x=>x.v===1)&&!p.callT){const d=p.L.filter(l=>!l.up&&!l.gone);if(d.length){const l=PICK(p,d,d[0],{q:'Chrome Reverie: Call a face-down Legend for free?',lab:l=>'Face-down Legend '+(p.L.indexOf(l)+1),none:"Don't"});if(l){const opts=cfxOpts(p,o,l);doCall(p,o,l,0,p.human&&opts.length?PICK(p,opts,opts[0],{q:`${l.c.n}: choose the Call effect`,lab:x=>x.txt}):undefined)}}}}
   else if(f.tm){const top=p.lib.splice(Math.max(0,p.lib.length-3));const n=Math.min(top.length,1+p.g.filter(x=>x.v===1).length);if(p.human&&PQ){for(let k=0;k<n;k++){const c=PICK(p,top,top[0],{q:`Take which card (${k+1} of ${n})?`,lab:LC});p.hand.push(top.splice(top.indexOf(c),1)[0])}}else p.hand.push(...top.splice(0,n));p.lib.unshift(...top)}
   else if(f.bb){if(p.lib.length){const c=p.lib.pop();p.ed++;if(p.edc)p.edc.push({c,sp:0})}if(new Set(p.g.map(x=>x.v%2)).size===2)draw(p,2)}
-  else if(f.tkU)tkTop(p,3,'Unit');else if(f.tkG){const g=tkTop(p,4,'Gear');if(g&&p.field.length&&p.g.some(x=>x.v===(g.cost??-1))&&PICK(p,['y','n'],'y',{q:`${g.n} costs ${g.cost}, matching a Gig. Play it for free?`,lab:x=>x==='y'?'Yes, play it free':'No, keep it in hand'})==='y'){p.hand.splice(p.hand.lastIndexOf(g),1);LG(p,`Plays ${g.n} for free`);equip(p,g,o)}}else if(f.tkP)tkTop(p,3,'Program');
+  else if(f.tkU)tkTop(p,3,'Unit');else if(f.tkG){const g=tkTop(p,4,'Gear');if(g&&(p.field.length||eqLegs(p).length)&&p.g.some(x=>x.v===(g.cost??-1))&&PICK(p,['y','n'],'y',{q:`${g.n} costs ${g.cost}, matching a Gig. Play it for free?`,lab:x=>x==='y'?'Yes, play it free':'No, keep it in hand'})==='y'){p.hand.splice(p.hand.lastIndexOf(g),1);LG(p,`Plays ${g.n} for free`);equip(p,g,o)}}else if(f.tkP)tkTop(p,3,'Program');
   else if(f.pumpL||f.pumpG){const c=p.field.filter(u=>!u.lag&&!u.spent).sort((a,b)=>b.p-a.p),cs=f.pumpG?p.field.filter(x=>x.gear>0):p.field.slice(),u=PICK(p,cs,f.pumpG?c.filter(x=>x.gear>0)[0]||cs[0]:c[0],{q:'Which of your Units gets the power?',lab:LU});if(u){if(f.pumpL)u.fpw=(u.fpw||0)+p.L.filter(l=>l.up&&!l.gone).length;else{u.pump=(u.pump||0)+3*u.gear;u.cpsy=1}}}
   else if(f.k||f.kd20){const kl=kLim(p,o,f);if(f.kd20&&p.human&&PQ){const cs=[...all,...p.field].filter(u=>eff(u)<=kl),t=PICK(p,cs,all.filter(u=>eff(u)<=kl).sort((x,y)=>threat(y)-threat(x))[0],{q:`Defeat which Unit (power ${kl} or less)?`,lab:u=>(p.field.includes(u)?'Your ':'')+LU(u)});if(t){if(p.field.includes(t))kill(p,t,o);else kill(o,t,p)}}else{const t=pick(all.filter(u=>eff(u)<=kl),`Defeat which rival Unit (power ${kl} or less)?`);if(t)kill(o,t,p);if(t&&f.kbeh&&o.gigs>=p.gigs+2){const t2=PICK(p,all.filter(u=>eff(u)<=kl),all.filter(u=>eff(u)<=kl).sort((x,y)=>threat(y)-threat(x))[0],{q:`Defeat a second rival Unit (power ${kl} or less)?`,lab:LU,none:'No'});if(t2)kill(o,t2,p)}}}
   else if(f.kc){const t=pick(all.filter(u=>(u.c?.cost??9)<=f.kc),'Defeat which rival Unit?');if(t)kill(o,t,p)}
@@ -2116,7 +2129,7 @@ function play(p,o,c,r){const f=fx(c);
   else if(f.frz){const t=pick(all.filter(u=>!u.spent),'Choose a rival Unit');if(t)t.frz=true}
   else if(f.reaper){all.forEach(u=>{if(!u.spent){u.spent=true;onSpent(o,p,u)}});const own=p.human?p.field.filter(u=>u.spent):[],t=PICK(p,[...all,...own],all.slice().sort((x,y)=>threat(y)-threat(x))[0],{q:'Defeat which spent Unit?',lab:u=>(own.includes(u)?'Your ':'')+LU(u)});if(t){if(own.includes(t))kill(p,t,o);else kill(o,t,p)}}
   else if(f.tower){all.forEach(u=>u.debuff=(u.debuff||0)+5)}
-  else if(f.aft){const mc=p.field.slice().sort((a,b)=>threat(a)-threat(b)),mine=PICK(p,mc,mc[0],{q:'Defeat which of your own Units?',lab:LU}),theirs=all.slice().sort((a,b)=>threat(a)-threat(b))[0];if(mine)kill(p,mine,o);if(theirs)kill(o,theirs,p)}
+  else if(f.aft){const mc=p.field.slice().sort((a,b)=>threat(a)-threat(b)),mine=PICK(p,mc,mc[0],{q:'Defeat which of your own Units?',lab:LU}),tc=all.slice().sort((a,b)=>threat(a)-threat(b)),theirs=PICK(o.human?o:null,tc,tc[0],{q:'Live with the Aftermath: defeat which of your Units?',lab:LU});if(mine)kill(p,mine,o);if(theirs)kill(o,theirs,p)}
   else if(f.pump){const us=p.field.filter(u=>!u.lag&&!u.spent).sort((a,b)=>b.p-a.p);const u=PICK(p,p.field.slice(),us[0],{q:'Which of your Units?',lab:LU});
     if(f.gpd&&u){if(SC(p)>=SC(o)){u.rdyA=1;u.pump=(u.pump||0)+f.pump;LG(p,`${cn(u)} can attack ready Units on its next attack and gets +${f.pump} power`)}else{const rt=o.field.some(x=>!x.spent&&eff(x)<atkPow(p,u)),m=PICK(o.human?o:null,['pump','rdy'],rt?'pump':'rdy',{q:`${cn(u)}: you choose which effect it gets`,lab:x=>x==='pump'?`+${f.pump} power`:'can attack ready Units'});if(m==='rdy'){u.rdyA=1;LG(p,`The rival chooses: ${cn(u)} can attack ready Units on its next attack`)}else{u.pump=(u.pump||0)+f.pump;LG(p,`The rival chooses: ${cn(u)} gets +${f.pump} power`)}}}
     else if(u)u.pump=(u.pump||0)+f.pump}
@@ -2129,7 +2142,7 @@ function play(p,o,c,r){const f=fx(c);
 function playGig(p,o,f){let did=0;
   if(f.gup){did=1;if(f.dd||f.gupA)gAdj(p,o,f.gup);else gUp(p,f.gup);if(f.d8&&n8(p))draw(p,1);if(f.dd&&new Set(p.g.map(x=>x.v)).size>=2)draw(p,1)}
   if(f.glow){did=1;gLowAny(p,o,f.glow);if(f.dmin&&p.g.some(x=>x.v===1))draw(p,1)}
-  if(f.gpair&&p.g.length>=2){did=1;let hi=p.g.reduce((a,b)=>b.v>a.v?b:a);let lo=p.g.filter(x=>x!==hi&&x.s>=hi.v).sort((a,b)=>a.v-b.v)[0];if(p.human&&PQ){lo=PICK(p,p.g.slice(),lo,{q:'Set which of your Gigs?',lab:LGg});const cs=p.g.filter(x=>x!==lo&&x.v<=lo.s);hi=PICK(p,cs,cs.includes(hi)?hi:cs[0],{q:`Set it to the value of which Gig?`,lab:LGg})}if(lo&&hi)lo.v=hi.v;if(new Set(p.g.map(x=>x.v)).size<p.g.length)draw(p,1)}
+  if(f.gpair&&(p.g.length>=2||p.human&&PQ&&p.g.length+o.g.length>=2)){did=1;let hi=!p.g.length?null:p.g.reduce((a,b)=>b.v>a.v?b:a);let lo=p.g.filter(x=>hi&&x!==hi&&x.s>=hi.v).sort((a,b)=>a.v-b.v)[0];if(p.human&&PQ){const all=[...p.g,...o.g],lb=x=>(p.g.includes(x)?'Your ':'Rival ')+LGg(x);lo=PICK(p,all,lo||null,{q:'Set which Gig?',lab:lb,none:"Don't change a Gig"});if(lo){const cs=all.filter(x=>x!==lo&&x.v<=lo.s);hi=PICK(p,cs,cs.includes(hi)?hi:cs[0],{q:`Set it to the value of which Gig?`,lab:lb})}}if(lo&&hi&&lo.v!==hi.v){lo.v=hi.v;if(o.g.includes(lo))mrec(o)}if(new Set(p.g.map(x=>x.v)).size<p.g.length)draw(p,1)}
   if(f.gswap&&o.g.length&&p.g.length){let lo=p.g.reduce((a,b)=>b.v<a.v?b:a),hi=o.g.reduce((a,b)=>b.v>a.v?b:a);if(p.human&&PQ){lo=PICK(p,p.g.slice(),hi.v>lo.v?lo:null,{q:'Trade which of your Gigs?',lab:LGg,none:"Don't trade"});hi=lo?PICK(p,o.g.slice(),hi,{q:'For which rival Gig?',lab:LGg}):null}if(lo&&hi&&(p.human||hi.v>lo.v)){p.g[p.g.indexOf(lo)]=hi;o.g[o.g.indexOf(hi)]=lo;mrec(o)}}
   return did}
 function legVal(p,o,l){const f=l.f;return (CTLAI.leg&&f.hswap&&p.g.length&&o.g.length?Math.max(0,Math.max(...o.g.map(x=>x.v))-Math.min(...p.g.map(x=>x.v)))*.6+1:0)+(f.cd||0)*2+(f.cg?2:0)+(f.csp?(o.field.length?3:1):0)+(f.solo&&l.c.cost!=null&&l.c.cost<=p.ed+2?2:0)+(f.arA||f.arD?p.field.filter(u=>u.c&&u.c.tags.includes('Arasaka')).length:0)+(f.pdisc?p.hand.filter(c=>c.type==='Program').length*.7:0)+(f.fgear?p.hand.filter(c=>c.type==='Gear').length*.7:0)+(f.gearp?1:0)+(f.skill?1:0)+(f.hswap?3:0)+(f.jpo?2:0)}
@@ -2310,7 +2323,10 @@ async function poolStep(cur,seed){S.ai.poolT=Date.now();await poolUp();let snap;
     S.ai.log=[`${new Date().toLocaleString()}: adopted another player's DAEMON brain from the shared pool; it beat the previous AI ${Math.round(s2*1000)/10}% of games`,...(S.ai.log||[])].slice(0,12)}}
   saveAI();renderTrain()}
 // BASEV 6 (2026-12-20): the rules fixes changed how games play out, so every DAEMON and BLACKWALL measures itself against the built-in AI again before its next improvement counts
-const BASEV=6;
+// BASEV 7 (2026-12-30): eighth rules check (defenders win fights, Lag ends with the turn, no phantom Eddies and more)
+const BASEV=7;
+// the training count of rule problems starts again at rkV 2: before that, problems in your Play games were counted as training ones too
+const rkFix=a=>{if(a&&a.rkV!==2){a.rkV=2;a.rkN=0;a.rkG=0}};
 async function trainLoop(){if(TR.on)return;TR.on=true;TR.busy=true;try{await trainRun()}finally{TR.busy=false}}
 async function trainRun(){TR.pool=TR.pool||trainPool();renderTrain();
   S.ai=S.ai||{W:{...W0},tried:0,kept:0,games:0,log:[],vsBase:.5};
@@ -2355,7 +2371,7 @@ async function trainRun(){TR.pool=TR.pool||trainPool();renderTrain();
     let sp=null,imit='';if(!mu&&!ctl){const HT=pxTeach();if(HT.length>=30){const a0=agree(cur,HT),a1=agree(C,HT);if(a1>a0+.01){sp={a:.05};imit=` and chose like your winning plays ${Math.round(a1*100)}% of the time (was ${Math.round(a0*100)}%)`}}}
     // sequential test: clearly worse changes are dropped after a few hundred matches, close calls get more games, and every game counts
     const sq=await duelSeq(C,cur,seed+1,ctl,mu,sp);DBG=null;if(!sq)break;let ok=sq.ok;const s2=sq.s;
-    const broke=chk.money+chk.calls+chk.sell+chk.gigs+chk.dice+chk.solo+(chk.rk||0);S.ai.rkG=(S.ai.rkG||0)+Math.round(sq.n*4.8);if(chk.rk)S.ai.rkN=(S.ai.rkN||0)+chk.rk;
+    rkFix(S.ai);const broke=chk.money+chk.calls+chk.sell+chk.gigs+chk.dice+chk.solo+(chk.rk||0);S.ai.rkG=(S.ai.rkG||0)+Math.round(sq.n*4.8);if(chk.rk)S.ai.rkN=(S.ai.rkN||0)+chk.rk;
     S.ai.tried++;S.ai.games+=Math.round(sq.n*4.8);if(broke){S.ai.broke=(S.ai.broke||0)+1;ok=false}
     for(const k of dir?['*nudge']:ch){const x=ks[k]||[0,0];ks[k]=[x[0]+1,Math.round((x[1]+s2)*1e4)/1e4]}
     // final guard against lucky streaks: the change must not make the AI worse against the built-in one
@@ -2661,9 +2677,10 @@ function bindLab(){$('#labGo').onclick=()=>{if(LAB.on)LAB.on=false;else labLoop(
 function guardHtml(id,what,bak){return `<details class="small" style="margin-top:14px"><summary>Erase ${what}</summary><p class="muted">This throws away the progress shown above. A backup is kept, so you can bring it back with Restore.</p><div class="bar"><button class="ghost" id="${id}">Erase ${what}</button></div></details>${bak?`<div class="bar"><button class="ghost" id="${id}Undo">Restore the erased ${what}</button></div>`:''}`}
 function guardBind(id,doErase,doUndo){const b=$('#'+id);if(b){let armed=0,t=0;b.onclick=()=>{if(!armed){armed=1;b.textContent='Tap again to flatline it for good';b.classList.remove('ghost');t=setTimeout(()=>{armed=0;b.textContent=b.dataset.l;b.classList.add('ghost')},5000);return}clearTimeout(t);doErase()};b.dataset.l=b.textContent}
   const u=$('#'+id+'Undo');if(u)u.onclick=doUndo}
-function renderTrain(){botStats();homeLive();try{gaugeRender()}catch(e){}{const vb=$('#verBox');if(vb)try{aiVerTrack();vb.innerHTML=verHtml()}catch(e){}}const b=$('#trainBox');if(!b)return;const a=S.ai;
+function renderTrain(){rkFix(S.ai);botStats();homeLive();try{gaugeRender()}catch(e){}{const vb=$('#verBox');if(vb)try{aiVerTrack();vb.innerHTML=verHtml()}catch(e){}}const b=$('#trainBox');if(!b)return;const a=S.ai;
   b.innerHTML=`<div class="bar"><button id="trainGo">${TR.on?'Stop training':'Start training'}</button></div>${autoHtml()}
-  <p class="small">${TR.on?'<b>Training…</b> keep this page open, choom. ':''}${a?`Tried ${a.tried} changes, kept ${a.kept}. <span class="gpLive">${liveShow('P',a.games||0).toLocaleString()}</span> practice games played. The current AI wins ${Math.round((a.vsBase||.5)*100)}% of games against the built-in one with the same decks.${a.broke?` ${a.broke} candidates were thrown out for breaking a rule.`:''} The rule checker has watched about ${(a.rkG||0).toLocaleString()} training games${a.rkN?` and found ${a.rkN} rule problems (those changes were thrown out)`:', with no rule problems found'}${rkPlay()?`. In your Play games it found ${rkPlay()}`:''}.`:'Not trained yet. Still running on factory firmware.'}</p>
+  <p class="small">${TR.on?'<b>Training…</b> keep this page open, choom. ':''}${a?`Tried ${a.tried} changes, kept ${a.kept}. <span class="gpLive">${liveShow('P',a.games||0).toLocaleString()}</span> practice games played. The current AI wins ${Math.round((a.vsBase||.5)*100)}% of games against the built-in one with the same decks.${a.broke?` ${a.broke} candidates were thrown out for breaking a rule.`:''} The rule checker has watched about ${(a.rkG||0).toLocaleString()} training games${a.rkN?` and found ${a.rkN} rule problems (those changes were thrown out)`:', with no rule problems found'}${rkList().length?`. In your Play games it found ${rkList().length}, listed below`:''}.`:'Not trained yet. Still running on factory firmware.'}</p>
+  ${rkList().length?`<details><summary>Rule problems in your Play games</summary><p class="small" style="white-space:pre-line">${esc(rkTxt())}</p><button class="ghost mini" id="rkCopy">Copy the list</button></details>`:''}
   <p class="small"><b>Matchup play styles:</b> ${Object.entries(ARCHN).map(([k,n])=>`${n} ${(a&&a.mk&&a.mk[k])||0} upgrade${((a&&a.mk&&a.mk[k])||0)===1?'':'s'}`).join(' · ')}. It reads the rival's style only from Legends they've Called, cards in their trash and what's on their side of the table. Never from their hand or deck.</p>
   <p class="small"><b>Judging boards:</b> ${AIN.P} rates each board with a small neural net that reads 62 public facts about the board, learned from 580,000 positions of self-play. Every 40 training rounds it re-learns that net from its own latest games and keeps the new one only if it then wins more${a&&a.evT?` (tried ${a.evT}, kept ${a.evK||0})`:''}.</p>
   ${a&&a.tn?`<p class="small"><b>Learning from deep search:</b> ${AIN.P} lets deep search play some games and keeps ${a.tn.toLocaleString()} of its choices as examples. Quick play now picks the same play as deep search ${Math.round((a.agree||0)*100)}% of the time. This is shown for interest only: the trained quick play now wins about as often as deep search, so changes are no longer judged by how much they copy it.${S.practice&&S.practice.teach&&S.practice.teach.length?` It also studies ${S.practice.teach.length} plays you made in Play ${AIN.P} games you won: a change that makes it choose more like you gets a slightly easier test. It also trains more against the decks that beat it.`:''}</p>`:''}
@@ -3319,7 +3336,7 @@ function pxNext(){const p=PX.cur?PX.D:PX.H,o=PX.cur?PX.H:PX.D;
   PX.log.push({hd:PX.t+1,w:PX.cur});p.T=PX.t;if(PX.t>=14)p.ot=o.ot=1;pxHistPush();if(!PX.cur&&PX.ser&&PX.ser.tm)PX.tEnd=Date.now()+PX.ser.tm*1000;else PX.tEnd=0;
   if(PX.cur){PX.ph='ai';PX.undo=[];PX.rec=[];pxRender();setTimeout(()=>{let res;pxBotRun(r=>{pxLog(()=>{res=turn(PX.D,PX.H,r,PX.t===0)})},()=>{if(res==='lose')return pxEnd(1,AIN.P+' had no cards left to draw');if(PX.H.dout)return pxEnd(0,'you had to draw from an empty deck');pxShow(()=>{if(res==='split')return pxBotAtkStart();PX.rec=null;PX.skipTurn=0;pxAfter()})})},80);return}
   const first=PX.t===0;
-  p.field.forEach(u=>{if(!u.frz)u.spent=false;u.frz=false;u.lag=false;u.ent=0;u.pump=0;u.won=false;u.natNow=u.nat;u.nat=false;u.gigNo=0;u.unitNo=0;u.rdyA=0;u.atkd=0;u.ritaT=0;u.stole=0;u.stT=0;u.rqT=0;if(u.tblk){u.tblk=0;u.f.blk=(u.f.blk||1)-1;if(u.f.blk<=0)delete u.f.blk}});p.pdUsed=0;p.pdOn=0;p.L.forEach(l=>{l.rdyA=0});p.aerpT=0;p.callT=0;o.callT=0;p.nocS=0;p.progP=0;p.left=0;p.cfT=0;p.wbT=0;p.stT=0;p.cyb=0;p.ysdT=0;o.ysdT=0;p.ndisc=0;p.tn=(p.tn||0)+1;o.field.forEach(u=>{u.debuff=0;u.inv=0;u.dx=0;u.fpw=0});p.field.forEach(u=>{u.inv=0;u.dx=0;u.fpw=0});p.so=0;p.afd=0;o.so=0;o.afd=0;p.L.forEach((l,i)=>l.spent=first&&i<2);
+  p.field.forEach(u=>{if(!u.frz)u.spent=false;u.frz0=u.frz;u.frz=false;u.lag=false;u.ent=0;u.pump=0;u.won=false;u.natNow=u.nat;u.nat=false;u.gigNo=0;u.unitNo=0;u.rdyA=0;u.atkd=0;u.ritaT=0;u.stole=0;u.stT=0;u.rqT=0;offBlk(u);u.nrd=u.frz0;u.frz0=false});p.pdUsed=0;p.pdOn=0;p.L.forEach(l=>{l.rdyA=0});p.aerpT=0;p.callT=0;o.callT=0;p.nocS=0;p.progP=0;p.left=0;p.cfT=0;p.wbT=0;p.stT=0;p.cyb=0;p.ysdT=0;o.ysdT=0;p.ndisc=0;p.tn=(p.tn||0)+1;o.field.forEach(u=>{u.debuff=0;u.inv=0;u.dx=0;u.fpw=0;u.ritaT=0;u.nrd=0;u.won=false});p.field.forEach(u=>{u.inv=0;u.dx=0;u.fpw=0});p.so=0;p.afd=0;o.so=0;o.afd=0;p.L.forEach((l,i)=>l.spent=first&&i<2);
   (p.edc||[]).forEach(e=>e.sp=0);if(!p.lib.length)return pxEnd(0,'you had no cards left to draw');
   draw(p,1);const dc=p.hand[p.hand.length-1];PX.log.push({w:0,t:'Draw '+dc.n});PX.sold=0;
   if(p.fixer.length){const opts=[...new Set(p.fixer.filter(x=>x!==20))];if(opts.length>1){PX.ph='die';pxRender();return}pxRoll(opts.length?opts[0]:20);return}
@@ -3332,12 +3349,12 @@ function pxBotStep(){const D=PX.D,H=PX.H,B=PX.bx,X=B.X;
   while(B.i<B.list.length){const u=B.list[B.i++];if(!D.field.includes(u)||u.spent)continue;let a=null;pxLog(()=>{a=atkPick(D,H,u,X)});if(!a)continue;
     if(a.t!=='gig'&&!H.field.includes(a.t))continue;
     pxLog(()=>{u.spent=true;atkTrig(D,H,u,a.ap,X);onSpent(D,H,u)});if(u.f.sasha)a.ap=atkPow(D,u);
-    PX.pend={u,ap:a.ap,t:a.t,call:false};if(pxDefOpts().any){pxShow(()=>{PX.ph='def';pxRender()});return}pxResolve({});pxShow(()=>{pxRender();setTimeout(pxBotStep,350)});return}
+    PX.pend={u,ap:a.ap,t:a.t,call:false};if(pxDefOpts().any){pxShow(()=>{PX.ph='def';pxRender()});return}pxResolve({},()=>pxShow(()=>{pxRender();setTimeout(pxBotStep,350)}));return}
   // after the attacks: the post-attack main phase if it uses one, then the end phase
   D.W=B.w;
   if(B.stage==='atk'&&D.W.post){B.stage='post';const n0=D.field.length;return pxBotRun(r=>{pxLog(()=>mainPhase(D,H,r,X))},()=>{if(D.field.length>n0||D.field.some(u=>!u.lag&&!u.spent&&u.ent)){B.list=atkList(D,H);B.i=0}pxBotStep()})}
-  pxLog(()=>{D.arD=0;endPhase(D,H,X)});PX.bx=null;PX.pend=null;
-  if(D.dout)return pxEnd(1,AIN.P+' had to draw from an empty deck');if(H.dout)return pxEnd(0,'you had to draw from an empty deck');pxShow(()=>{PX.rec=null;PX.skipTurn=0;pxAfter()})}
+  pxStep(()=>{D.arD=0;endPhase(D,H,X)},()=>{PX.bx=null;PX.pend=null;
+  if(D.dout)return pxEnd(1,AIN.P+' had to draw from an empty deck');if(H.dout)return pxEnd(0,'you had to draw from an empty deck');pxShow(()=>{PX.rec=null;PX.skipTurn=0;pxAfter()})})}
 // what you can answer this attack with, from your own hand and the Eddies you kept
 function pxDefOpts(){const H=PX.H,P=PX.pend;if(!P)return {any:false};const left=Math.max(0,H.left||0);
   const calls=!P.call&&!H.rcT&&!H.callT&&left>=1?H.L.map((l,i)=>!l.up&&!l.gone?i:-1).filter(i=>i>=0):[];
@@ -3350,22 +3367,24 @@ function pxDefOpts(){const H=PX.H,P=PX.pend;if(!P)return {any:false};const left=
   const qp=H.hand.filter((c,i)=>isQP(c)&&(c.cost??1)<=left&&H.hand.indexOf(c)===i&&(()=>{const f=fx(c);return f.det?PX.D.field.some(x=>(x.gl||[]).some(g=>(g.pow??1)<=f.det)):f.deb?PX.D.field.length>0:f.so?!H.so:f.pumpG?H.field.some(x=>x.gear>0):H.field.length>0})());
   const rwl=H.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.fgear),rwg=rwl&&H.field.length?H.hand.filter((c,i)=>c.type==='Gear'&&(c.cost??9)<=2&&H.hand.findIndex(x=>x.k===c.k)===i):[];
   return {any:calls.length+blk.length+gvb.length+owk.length+rqa.length+qp.length+rwg.length>0||!!noc||!!qtc||!!roC,calls,blk,noc,qtc,left,gvb,roC,owk,rqa,qp,rwg}}
-// resolve your answer to the attack, then (after a block) offer Goro Takemura's discard-to-draw, then DAEMON's next attack
-function pxGoOn(dec){pxResolve(dec);const H=PX.H,go=()=>{PX.ph='ai';pxRender();setTimeout(pxBotStep,350)};if(dec&&dec.blk&&H.hand.length&&H.L.some(l=>l.up&&!l.gone&&l.f&&l.f.gvb)){PX.ph='def';pxAct(()=>gvbBlk(H,PX.D),go);return}go()}
-function pxResolve(dec){const D=PX.D,H=PX.H,P=PX.pend,X=PX.bx.X,u=P.u;PX.pend=null;u.atkd=1;if(u.rdyA)u.rdyA=2;
-  pxLog(()=>{if(!D.field.includes(u))return;
+// resolve your answer to the attack (asking you for any choice your own cards give you), then DAEMON's next attack
+const pxGoOn=dec=>pxResolve(dec,()=>{PX.ph='ai';pxRender();setTimeout(pxBotStep,350)});
+// a step on DAEMON's turn (or the end of yours) that may stop to ask you: if a card lets you choose, the step is undone, you answer, and it runs again
+function pxStep(fn,after){const r0=(PX.rec||[]).length;PX.pq={bot:1,fn:()=>{if(PX.rec)PX.rec.length=r0;pxLog(fn)},after,ans:[],back:PX.ph,undoN:-1};pxPQ()}
+function pxResolve(dec,after){const D=PX.D,H=PX.H,P=PX.pend,X=PX.bx.X,u=P.u;PX.pend=null;
+  pxStep(()=>{u.atkd=1;if(u.rdyA)u.rdyA=2;if(!D.field.includes(u))return;
     if(dec.blk){const b=dec.blk;b.spent=true;LG(H,`You block with ${cn(b)}`);if(P.ro)b.inv=1;fight(D,H,u,b,P.t==='gig'?P.ap:atkPow(D,u),true);return}
     if(P.t!=='gig'){if(H.field.includes(P.t)){if(P.ro)P.t.inv=1;fight(D,H,u,P.t,atkPow(D,u))}return}
     let ns=nsOf(D,u,P.ap);
     if(dec.rx){const c=dec.rx,f=fx(c);H.hand.splice(H.hand.indexOf(c),1);H.trash.push(c);H.left-=f.qnoc?1:2;LG(H,`You react with ${c.n}`);if(f.qnoc){LG(D,`${cn(u)} attacks, but the steal is stopped`);return}ns-=1}
     if(dec.rx&&fx(dec.rx).qtc&&hasT(u.c,/^(ai|drone|vehicle)$/i))draw(H,1);
-    if(ns>0)stealHit(D,H,u,P.ap,ns,X);else if(nsOf(D,u,P.ap)<=0)LG(D,`${cn(u)} attacks with 0 power and steals no Gig`);else LG(D,`${cn(u)} attacks, but the steal is stopped`)})}
+    if(ns>0)stealHit(D,H,u,P.ap,ns,X);else if(nsOf(D,u,P.ap)<=0)LG(D,`${cn(u)} attacks with 0 power and steals no Gig`);else LG(D,`${cn(u)} attacks, but the steal is stopped`)},after)}
 // play a Quick Program in reaction to DAEMON's attack; you choose its target, then go on answering the attack
 function pxDefQP(i){const H=PX.H,D=PX.D,P=PX.pend,c=H.hand[i];if(!P||!c||!pxDefOpts().qp.includes(c))return;
-  pxAct(()=>{const a0=D.field.includes(P.u)?atkPow(D,P.u):0;qpPlay(H,D,c,P);if(D.field.includes(P.u))P.ap=Math.max(0,P.ap-(a0-atkPow(D,P.u)))},()=>{if(PX.ph!=='def')return;if(!D.field.includes(P.u)){PX.pend=null;PX.ph='ai';pxRender();setTimeout(pxBotStep,350);return}if(!pxDefOpts().any){pxResolve({});PX.ph='ai';setTimeout(pxBotStep,350)}pxRender()})}
+  pxAct(()=>{const a0=D.field.includes(P.u)?atkPow(D,P.u):0;qpPlay(H,D,c,P);if(D.field.includes(P.u))P.ap=Math.max(0,P.ap-(a0-atkPow(D,P.u)))},()=>{if(PX.ph!=='def')return;if(!D.field.includes(P.u)){PX.pend=null;PX.ph='ai';pxRender();setTimeout(pxBotStep,350);return}if(!pxDefOpts().any){pxGoOn({})}pxRender()})}
 function pxDefRW(i){const H=PX.H,D=PX.D,P=PX.pend,c=H.hand[i];if(!P||!c||!pxDefOpts().rwg.includes(c))return;
-  pxAct(()=>{const l=H.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.fgear);l.spent=true;legSpent(H);H.hand.splice(H.hand.indexOf(c),1);equip(H,c,D);LG(H,`River Ward: equips ${c.n} for free`)},()=>{if(PX.ph!=='def')return;if(!pxDefOpts().any){pxResolve({});PX.ph='ai';setTimeout(pxBotStep,350)}pxRender()})}
-function pxDefCall(i){const H=PX.H,l=H.L[i];if(!l||l.up||l.gone||H.rcT||H.callT||(H.left||0)<1)return;H.left--;H.rcT=1;PX.pend.call=true;pxCallGo(i,1,'def',()=>{if(PX.ph==='def'&&!pxDefOpts().any){pxResolve({});PX.ph='ai';setTimeout(pxBotStep,350)}})}
+  pxAct(()=>{const l=H.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.fgear);l.spent=true;legSpent(H);H.hand.splice(H.hand.indexOf(c),1);equip(H,c,D);LG(H,`River Ward: equips ${c.n} for free`)},()=>{if(PX.ph!=='def')return;if(!pxDefOpts().any){pxGoOn({})}pxRender()})}
+function pxDefCall(i){const H=PX.H,l=H.L[i];if(!l||l.up||l.gone||H.rcT||H.callT||(H.left||0)<1)return;H.left--;H.rcT=1;PX.pend.call=true;pxCallGo(i,1,'def',()=>{if(PX.ph==='def'&&!pxDefOpts().any){pxGoOn({})}})}
 /* hints: what DAEMON would do in your seat, judged only from what you can see */
 function pxHint(){const H=PX.H,D=PX.D,X=PX.X;try{
   if(PX.ph==='main'){const P={...H,W:{...WD},Wb:null},op=options(P,D,X);
@@ -3415,14 +3434,14 @@ function pxTapSync(){if(!PX||!PX.H)return;const H=PX.H;pxEdSync();if(PX.ph==='ro
   const ready=()=>H.edc.filter(e=>!e.sp).length+H.L.filter(l=>!l.spent&&!l.gone&&(!l.up||l.c.sell!==false)).length;let r=ready(),g=0;
   while(r>tgt&&g++<40){const e=H.edc.find(e=>!e.sp);if(e)e.sp=1;else{const l=H.L.find(l=>!l.spent&&!l.gone&&(!l.up||l.c.sell!==false));if(!l)break;l.spent=true}r=ready()}
   while(r<tgt&&g++<80){const e=H.edc.find(e=>e.sp);if(!e)break;e.sp=0;r=ready()}}
-function pxPQ(){const q=PX.pq;if(!q)return;PX.ph=q.back;const m=txSave(),n0=PX.log.length;PQ={ans:q.ans,i:0,need:null};const o=LOG;LOG=PX.log;let stop=false;
+function pxPQ(){const q=PX.pq;if(!q)return;PX.ph=q.back;const m=txSave(),n0=PX.log.length,k0=RKLOG.length;PQ={ans:q.ans,i:0,need:null};const o=LOG;LOG=PX.log;let stop=false;
   try{q.fn()}catch(e){if(e===PQSTOP)stop=true;else{PQ=null;LOG=o;PX.pq=null;throw e}}finally{LOG=o}
   const need=PQ.need;PQ=null;
-  if(stop){txLoad(m);PX.log.length=n0;q.need=need;PX.ph='pick';pxRender();return}
+  if(stop){txLoad(m);PX.log.length=n0;RKLOG.length=k0;q.need=need;PX.ph='pick';pxRender();return}
   PX.pq=null;if(q.after)q.after();if(!q.bot)pxRender()}
 // the bot's main phase as a step that can stop for your answer: when one of its cards lets you choose, the step is undone, you answer, and it runs again with the same dice and the same bot choices
-function pxBotRun(fn,after){const R=()=>PX.r()*4294967296|0,sd=R(),sm=R(),r0=(PX.rec||[]).length,k0=RKLOG.length;
-  PX.pq={bot:1,fn:()=>{if(PX.rec)PX.rec.length=r0;RKLOG.length=k0;const mr=Math.random;Math.random=rng(sm);try{fn(rng(sd))}finally{Math.random=mr}},after,ans:[],back:'ai',undoN:(PX.undo||[]).length};pxPQ()}
+function pxBotRun(fn,after){const R=()=>PX.r()*4294967296|0,sd=R(),sm=R(),r0=(PX.rec||[]).length;
+  PX.pq={bot:1,fn:()=>{if(PX.rec)PX.rec.length=r0;const mr=Math.random;Math.random=rng(sm);try{fn(rng(sd))}finally{Math.random=mr}},after,ans:[],back:'ai',undoN:(PX.undo||[]).length};pxPQ()}
 function pxPickCancel(){const q=PX.pq;if(!q)return;PX.pq=null;PX.ph=q.back;if((q.back==='main'||q.back==='attack')&&(PX.undo||[]).length===q.undoN&&q.undoN>0)pxUndo();else pxRender()}
 function pxCallGo(i,rx,back,after){const l=PX.H.L[i];l.up=true;if(pxCfxOpts(l).length>1){PX.cfx={i,rx,back};PX.ph='callfx';return}pxAct(()=>{l.up=false;doCall(PX.H,PX.D,l,rx)},after)}
 
@@ -3434,7 +3453,7 @@ function pxAbils(){const H=PX.H,D=PX.D,X=PX.X,out=[];if(!X||!(PX.ph==='main'||PX
     if(f.lmu){if(H.g.some(x=>x.v<x.s))add(k,'Spend: raise one of your Gigs by 1',1,()=>{sp();gUp(H,1);LG(H,`${l.c.n} raises a Gig by 1`)});if(D.g.some(x=>x.v>1))add(k,"Spend: lower a rival Gig by 1",1,()=>{sp();gLow(D,1);LG(H,`${l.c.n} lowers a rival Gig by 1`)})}
     if(f.lglow&&(D.g.some(x=>x.v>1)||H.g.some(x=>x.v>1)))add(k,"Spend: lower a Gig by up to 2",1,()=>{sp();const d=gLowAny(H,D,2);LG(H,`${l.c.n} lowers a Gig by ${d}`)});
     if(f.ddq)H.field.filter(u=>(u.gear||0)>0).forEach(u=>add(k,`1, Spend: ${cn(u)} gets +${u.gear} power`,2,()=>{sp();X.money--;u.pump=(u.pump||0)+u.gear;LG(H,`Dum Dum: ${cn(u)} gets +${u.gear} power`)}));
-    if(f.gvb)H.field.filter(u=>!u.f.blk&&(u.c?.cost??9)<=4).forEach(u=>add(k,`1, Spend: ${cn(u)} gets Blocker`,2,()=>{sp();X.money--;u.f.blk=(u.f.blk||0)+1;u.tblk=1;if(pairs(H))u.dx=(u.dx||0)+1;LG(H,`Goro Takemura gives ${cn(u)} Blocker${pairs(H)?' and +1 power':''}`)}));
+    if(f.gvb)H.field.filter(u=>!u.f.blk&&(u.c?.cost??9)<=4).forEach(u=>add(k,`1, Spend: ${cn(u)} gets Blocker`,2,()=>{sp();X.money--;u.f.blk=(u.f.blk||0)+1;u.tblk=(u.tblk||0)+1;if(pairs(H))u.dx=(u.dx||0)+1;LG(H,`Goro Takemura gives ${cn(u)} Blocker${pairs(H)?' and +1 power':''}`)}));
     if(f.hswap&&H.g.length&&D.g.length){add(k,'Spend: swap one of your Gigs with a rival Gig',1,()=>{sp();const lo=PICK(H,H.g.slice(),H.g[0],{q:'Swap which of your Gigs?',lab:LGg}),hi=PICK(H,D.g.slice(),D.g[0],{q:'For which rival Gig?',lab:LGg});H.g[H.g.indexOf(lo)]=hi;D.g[D.g.indexOf(hi)]=lo;LG(H,`Hanako swaps your ${lo.v} Gig for the rival's ${hi.v}`);mrec(D)})}
     if(f.fgear&&H.field.length)H.hand.filter(c=>c.type==='Gear'&&(c.cost??9)<=2).forEach(c=>add(k,`Spend: play ${c.n} for free`,1,()=>{sp();H.hand.splice(H.hand.indexOf(c),1);equip(H,c,D);LG(H,`Equips ${c.n} for free`)}));
     if(f.pdisc&&!H.pdOn&&!H.pdUsed){const n=H.g.filter(x=>x.v===1).length;if(n)add(k,`Spend: your next Program this turn costs ${n} less (1 per min Gig, at least 1)`,1,()=>{sp();H.pdOn=1;LG(H,`${l.c.n}: your next Program this turn costs ${n} less`)})}
@@ -3455,7 +3474,7 @@ function pxAbils(){const H=PX.H,D=PX.D,X=PX.X,out=[];if(!X||!(PX.ph==='main'||PX
   return out}
 function pxAbRun(i){const a=(PX.abl||[])[i];if(!a)return;pxSnap();PX.sel=null;pxAct(()=>a.run(),null,a.key[0]==='l'?a.cost-1:a.cost,a.key[0]==='l'?PX.H.L[+a.key.slice(2)]:null)}
 function pxReveal(play){const H=PX.H,D=PX.D,r=PX.rev;if(!r)return;PX.rev=null;PX.ph=r.back;const c=r.c;
-  pxAct(()=>{if(play&&(c.type!=='Gear'||H.field.length)&&c.type!=='Legend'){LG(H,`Plays ${c.n} for free`);if(c.type==='Program')H.progP=1;play2(H,D,c)}else{H.hand.push(c);LG(H,`Takes ${c.n}`)}})}
+  pxAct(()=>{if(play&&(c.type!=='Gear'||H.field.length||eqLegs(H).length)&&c.type!=='Legend'){LG(H,`Plays ${c.n} for free`);if(c.type==='Program')H.progP=1;play2(H,D,c)}else{H.hand.push(c);LG(H,`Takes ${c.n}`)}})}
 function play2(H,D,c){play(H,D,c,PX.r)}
 function pxCfxOpts(l){const H=PX.H,D=PX.D,f=l.f,o=[];
   if(f.cdx)H.field.forEach(u=>o.push({opt:'pump',t:u,txt:`+2 power to ${cn(u)}`}));
@@ -3464,7 +3483,7 @@ function pxCfxOpts(l){const H=PX.H,D=PX.D,f=l.f,o=[];
   if(f.cdd)H.field.forEach(u=>(u.gl||[]).forEach(g=>o.push({opt:'gear',u,g,txt:`Defeat ${g.n} (on ${cn(u)}) and draw 2`})));
   if(f.csp)D.field.filter(u=>!u.spent).forEach(u=>o.push({opt:'spr',t:u,txt:`Spend ${cn(u)}`}));
   if(o.length&&(CHO(f)||f.csp))o.push({opt:'draw',txt:'Draw 1'});return o}
-function pxCfxPick(k){const c=PX.cfx;if(!c)return;const l=PX.H.L[c.i],o=pxCfxOpts(l)[k];if(!o)return;PX.cfx=null;PX.ph=c.back;pxAct(()=>{l.up=false;doCall(PX.H,PX.D,l,c.rx,o)},()=>{if(c.back==='def'&&!pxDefOpts().any){pxResolve({});PX.ph='ai';setTimeout(pxBotStep,350)}})}
+function pxCfxPick(k){const c=PX.cfx;if(!c)return;const l=PX.H.L[c.i],o=pxCfxOpts(l)[k];if(!o)return;PX.cfx=null;PX.ph=c.back;pxAct(()=>{l.up=false;doCall(PX.H,PX.D,l,c.rx,o)},()=>{if(c.back==='def'&&!pxDefOpts().any){pxGoOn({})}})}
 const pxCanAtk=u=>{const p=PX.H,o=PX.D;return !u.lag&&!u.spent&&!u.f.noatk&&!u.frz&&!u.natNow&&!(u.f.vb&&!p.progP)&&!(o.field.some(x=>x.f.mst)&&u.ent)};
 const pxGigOK=u=>PX.D.gigs&&!u.f.onlyU&&!u.gigNo;
 const pxTargets=u=>u.unitNo&&u.ent?[]:PX.D.field.filter(x=>canHit(PX.H,PX.D,u,x));
@@ -3474,9 +3493,15 @@ function pxAttack(ui,ti){const p=PX.H,o=PX.D,X=PX.X,u=p.field[ui];if(!u||!pxCanA
     if(u.f.plc){const prs=p.hand.filter(c=>c.type==='Program');const c=o.field.slice().sort((a,b)=>threat(b)-threat(a));const tt=prs.length?PICK(p,c,c[0]&&threat(c[0])>=4?c[0]:null,{q:'Placide: discard a Program to bottom-deck which rival Unit?',lab:LU,none:"Don't"}):null;if(tt){const pr=PICK(p,prs,prs[0],{q:'Discard which Program?',lab:LC});p.hand.splice(p.hand.indexOf(pr),1);p.trash.push(pr);bottomDeck(o,tt)}}
     if(t&&!o.field.includes(t))return;doAtk(p,o,u,ap,t||'gig',X)});
   pxRender()}
-function pxEndTurn(){const p=PX.H;pxLog(()=>{p.arD=0;endPhase(p,PX.D,PX.X)});PX.X=null;if(PX.puz)return pzDone(p.gigs>=7);if(p.dout)return pxEnd(0,'you had to draw from an empty deck');if(PX.D.dout)return pxEnd(1,AIN.P+' had to draw from an empty deck');pxAfter()}
+function pxEndTurn(){const p=PX.H;pxStep(()=>{p.arD=0;endPhase(p,PX.D,PX.X)},()=>{PX.X=null;if(PX.puz)return pzDone(p.gigs>=7);if(p.dout)return pxEnd(0,'you had to draw from an empty deck');if(PX.D.dout)return pxEnd(1,AIN.P+' had to draw from an empty deck');pxAfter()})}
 function pxAfter(){const H=PX.H,D=PX.D;{const ow=[H,D].find(q=>q.otW);if(ow)return pxEnd(ow===H?1:0,(ow===H?'You':AIN.P)+' took the Gig majority in Overtime')}if(PX.t>=13&&H.gigs!==D.gigs)return pxEnd(H.gigs>D.gigs?1:0,'Overtime: more Gigs after the last turn');PX.t++;PX.cur=1-PX.cur;pxNext()}
-function pxEnd(v,why){if(RKLOG.length){try{localStorage.setItem('dcRkPlay',String(rkPlay()+RKLOG.length))}catch(e){}RKLOG=[]}if(PX.puz)return pzDone(v===1);PX.over={v,why};PX.ph='over';PX.tEnd=0;PX.log.push({end:v,why});pxHistPush(v);SND.play(v===1?'win':v===0?'lose':'tap');SND.buzz(v===1?[60,40,60,40,120]:[200]);
+// what the rule checker found in your Play games, newest first (up to 30), with the version and decks, so a real mistake can be tracked down.
+// The old plain count (dcRkPlay, up to 2026.12.30) is dropped: it had no details, and most of it was a false alarm about Goro Takemura's Blocker.
+const rkList=()=>{try{const a=JSON.parse(localStorage.getItem('dcRkLog')||'[]');return Array.isArray(a)?a:[]}catch(e){return []}};
+function rkKeep(){if(!RKLOG.length)return;try{localStorage.setItem('dcRkLog',JSON.stringify([...[...new Set(RKLOG)].map(t=>({t,at:Date.now(),v:APPV,me:PX.an,vs:PX.bn,n:PX.t+1})),...rkList()].slice(0,30)));localStorage.removeItem('dcRkPlay')}catch(e){}RKLOG=[]}
+const rkTxt=()=>rkList().map(x=>`${new Date(x.at).toLocaleString()} · ${x.v} · ${x.me} vs ${x.vs}, turn ${x.n}: ${x.t}`).join('\n');
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#rkCopy');if(!b)return;navigator.clipboard.writeText(rkTxt()).then(()=>{b.textContent='Copied'},()=>{b.textContent="Couldn't copy. Select the text instead"})});
+function pxEnd(v,why){rkKeep();if(PX.puz)return pzDone(v===1);PX.over={v,why};PX.ph='over';PX.tEnd=0;PX.log.push({end:v,why});pxHistPush(v);SND.play(v===1?'win':v===0?'lose':'tap');SND.buzz(v===1?[60,40,60,40,120]:[200]);
   const sr=PX.ser;if(sr&&sr.bo>1){sr.res.push(v);if(v===1)sr.w++;else if(v===0)sr.l++;else sr.d++;sr.done=sr.w>=2||sr.l>=2||sr.res.length>=3}
   const q=S.practice=S.practice||{n:0,w:0,l:0,d:0,decks:[],last:[]};q.n++;if(v===1)q.w++;else if(v===0)q.l++;else q.d++;
   q.last=[{t:new Date().toLocaleString()+(sr&&sr.bo>1?` (game ${sr.gn} of 3${sr.done?', match '+(sr.w>sr.l?'won':sr.l>sr.w?'lost':'drawn')+' '+sr.w+'-'+sr.l:''})`:''),you:PX.an,vs:PX.bn,r:v===1?'win':v===0?'loss':'draw',why,deep:!!PX.deep,diff:PX.diff},...(q.last||[])].slice(0,10);
@@ -3573,7 +3598,7 @@ function pxRender1(b,q){
   else if(ph==='callfx'){const l=PX.H.L[PX.cfx.i];ctl=`<p class="note">You flipped <b>${esc(l.c.n)}</b>. Choose its Call effect:</p><div class="bar" style="flex-wrap:wrap">${pxCfxOpts(l).map((o,k)=>`<button${o.opt==='draw'?' class="ghost"':''} data-pxcf="${k}">${esc(o.txt)}</button>`).join('')}</div>`}
   else if(ph==='pick'){const n=PX.pq.need;ctl=`<p class="note"><b>${esc(n.q)}</b></p><div class="bar" style="flex-wrap:wrap">${n.labs.map((l,i)=>`<button${i===n.di?'':' class="ghost"'} data-pxq="${i}">${esc(l)}</button>`).join('')}${n.none?`<button class="ghost" data-pxq="-1">${esc(n.none)}</button>`:''}${PX.pq.back==='main'||PX.pq.back==='attack'?'<button class="ghost" id="pxPqX">Cancel</button>':''}</div>`}
   else if(ph==='kerry'){const x=PX.H.g[PX.H.g.length-1];ctl=`<p class="note">You rolled <b>${x.v}</b> on the d${x.s}. Kerry Eurodyne lets you reroll it once (a min or max roll draws ${x.s===20?3:1}).</p><div class="bar"><button data-pxk="0">Keep ${x.v}</button><button class="ghost" data-pxk="1">Reroll</button></div>`}
-  else if(ph==='reveal'){const c=PX.rev.c;ctl=`<p class="note">You revealed <b>${esc(c.n)}</b> (${esc(c.type)}). Play it for free, or take it into your hand.</p><div class="bar">${c.type!=='Legend'&&(c.type!=='Gear'||PX.H.field.length)?'<button data-pxrv="1">Play it free</button>':''}<button class="ghost" data-pxrv="0">Take it</button><button class="ghost" data-pxc="${esc(c.k)}">Card details</button></div>`}
+  else if(ph==='reveal'){const c=PX.rev.c;ctl=`<p class="note">You revealed <b>${esc(c.n)}</b> (${esc(c.type)}). Play it for free, or take it into your hand.</p><div class="bar">${c.type!=='Legend'&&(c.type!=='Gear'||PX.H.field.length||eqLegs(PX.H).length)?'<button data-pxrv="1">Play it free</button>':''}<button class="ghost" data-pxrv="0">Take it</button><button class="ghost" data-pxc="${esc(c.k)}">Card details</button></div>`}
   else if(ph==='die')ctl=`<p class="note">Pick a Fixer die to roll for your new Gig:</p><div class="bar">${[...new Set(PX.H.fixer.filter(x=>x!==20))].map(d=>`<button data-pxd="${d}">d${d}</button>`).join('')}</div>`;
   else if(ph==='sell')ctl=`<p class="note">You may sell one card from your hand for 1 Eddie: tap it, then Sell.</p><div class="bar"><button class="ghost" id="pxNoSell">Don't sell</button></div>`;
   else if(ph==='main'){const idle=pxIdle();ctl=`<p class="note">${idle?'<b>Nothing left to do this turn.</b> ':''}Your turn: <b>${X.money}</b> ready to pay with (Eddies and Legends). In any order, as often as you like: play cards, attack with a ready Unit, Call a Legend (once), Go Solo${PX.sold?'':', sell a card (once)'}. Tap a glowing card.</p><div class="bar"><button id="pxEnd" class="${idle?'pulse':''}" title="Shortcut: E">End turn <kbd>E</kbd></button></div>`}
@@ -4062,12 +4087,12 @@ document.addEventListener('click',e=>{const t=e.target.closest('#pxBox button');
     if(d.pxdp!=null){pxDefQP(+d.pxdp);return}
     if(d.pxdv!=null){pxDefRW(+d.pxdv);return}
     if(d.pxdg!=null||d.pxdr||d.pxdo||d.pxdw!=null){const H=PX.H,D=PX.D,P=PX.pend,o=pxDefOpts();
-      if(d.pxdg!=null){const x=H.field[+d.pxdg];if(x&&o.gvb.includes(x)){H.left-=2;const l=H.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.gvb);l.spent=true;pxLog(()=>{legSpent(H);LG(H,`Goro Takemura gives ${cn(x)} Blocker${pairs(H)?' and +1 power':''}`)});x.f.blk=(x.f.blk||0)+1;x.tblk=1;if(pairs(H))x.dx=(x.dx||0)+1;pxGoOn({blk:x});return}}
+      if(d.pxdg!=null){const x=H.field[+d.pxdg];if(x&&o.gvb.includes(x)){H.left-=2;const l=H.L.find(l=>l.up&&!l.gone&&!l.spent&&l.f.gvb);l.spent=true;pxLog(()=>{legSpent(H);LG(H,`Goro Takemura gives ${cn(x)} Blocker${pairs(H)?' and +1 power':''}`)});x.f.blk=(x.f.blk||0)+1;x.tblk=(x.tblk||0)+1;if(pairs(H))x.dx=(x.dx||0)+1;pxGoOn({blk:x});return}}
       if(d.pxdr&&o.roC){H.left-=2;H.hand.splice(H.hand.indexOf(o.roC),1);H.trash.push(o.roC);P.ro=1;PX.log.push({w:0,t:`React with ${o.roC.n}`})}
       if(d.pxdo){const [a,b]=d.pxdo.split(':').map(Number),x=H.field[a],y=D.field[b];if(x&&y&&o.owk.includes(x)&&y.spent&&owkOK(H,y)){H.left--;x.spent=true;pxLog(()=>{onSpent(H,D,x);owkDis(H,D,y);kill(D,y,H)})}}
       if(d.pxdw!=null){const x=H.field[+d.pxdw];if(x&&o.rqa.includes(x)){const n=eff(x);H.left-=2;x.spent=true;P.u.dx=(P.u.dx||0)-n;P.ap=Math.max(0,P.ap-n);pxLog(()=>{onSpent(H,D,x);LG(H,`Rogue shrinks ${cn(P.u)} by ${n}`)})}}
       if(!D.field.includes(P.u)){PX.pend=null;PX.ph='ai';pxRender();setTimeout(pxBotStep,350);return}
-      if(!pxDefOpts().any){pxResolve({});PX.ph='ai';pxRender();setTimeout(pxBotStep,350);return}pxRender();return}
+      if(!pxDefOpts().any){pxGoOn({});return}pxRender();return}
     const o=pxDefOpts();let dec=null;if(t.id==='pxDefNo')dec={};else if(d.pxdb!=null){const b=PX.H.field[+d.pxdb];if(b&&o.blk.includes(b))dec={blk:b}}else if(d.pxdq){const c=d.pxdq==='noc'?o.noc:o.qtc;if(c)dec={rx:c}}
     if(dec)pxGoOn(dec);return}
   if((PX.ph==='main'||PX.ph==='attack')&&(d.pxp!=null||d.pxl!=null||d.pxs!=null||d.pxa!=null||d.pxsell!=null||t.id==='pxToAtk'))pxSnap();
